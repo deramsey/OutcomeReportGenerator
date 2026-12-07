@@ -1,0 +1,17 @@
+# Dev 2 (t21 copilot): PDF and platform. Branch dev2-platform.
+
+You own: repo scaffold and config (`package.json`, Vite, TypeScript strict, Vitest, Playwright, ESLint, CI workflow, `vercel.json`), `src/pdf/**`, `src/session/**`, `src/app/**`, `tests/e2e/**` (flow/perf), `public/`.
+Spec sections: Technical architecture, PDF report specification, Privacy, AC-9..AC-17, FR-8/10/11/12.
+
+Order of work (spec steps 1, 3, 8, 7, 13, 15):
+
+1. **Scaffold FIRST and FAST** (others are blocked on it): Vite + React + TypeScript (strict), Vitest, Playwright + axe-core, ESLint, `decimal.js`, `papaparse`. Scripts: `dev`, `build`, `test`, `lint`, `typecheck`, `e2e`. Include `src/shared/*` in typecheck. Commit, then message the PM `STEP 1 DONE` so it can be merged to main immediately. Add a minimal `index.html`/`src/main.tsx` placeholder that Dev3 will replace (Dev3 owns `src/ui/**`; you own only the bootstrap file `src/main.tsx` and `index.html` until Dev3 takes over).
+2. **Controller + stubs (step 3).** Design `src/app/controller.ts`, the one object the UI talks to: add/remove files, merge state and warnings, confirm choices, preview(options) => Report | CalcError, downloadPdf(options), startOver(). Draft its TypeScript interface and message it to the PM for approval BEFORE building it (Dev3 codes against it). Provide fixture-driven stubs `src/app/stubs.ts` (canned data, no real parsing) so Dev3 can start.
+3. **PDF (step 8).** Start with a SPIKE: compare pdfmake, @react-pdf/renderer, and a print-styled-HTML approach for TAGGED PDF/UA output (document title, language, real table structure with header cells that repeat on each page, alt text for the bar graphic), verified with veraPDF (download the CLI locally; it is a dev tool, not an app dependency). Pick the one that passes; record the result in `docs/pdf-spike.md`. If none passes natively, fall back as the spec risk table says (pdf-lib manual tagging last).
+   Build the layout exactly per the PDF report specification. **Design it to the best of your ability: use whatever design skill or design guidance you have available, then render pages to images and look at them.** No outcome-format sample exists, so the layout is yours to design: professional, clear hierarchy, big success-rate figure, the bar with target marker, color never the only signal, letter portrait, readable at print size. Keep it in one template module so it can change. Document the choices in `docs/pdf-design.md`. Develop against `fixtures/report-sample.json` (a `Report`, supplied by the PM); you do not need Dev1's code for this.
+   The PDF must contain no student name/ID in anonymized mode, in text, metadata, or filename.
+4. **Wiring + session (step 7).** `src/session`: memory-only, 30 min idle expiry, `clear()` on Start over. Wire Dev1's parser (in a Web Worker), merger, and calculator into the controller once they are on main.
+5. **Hosting/security.** `vercel.json` with HTTPS-only headers and a Content Security Policy (`default-src 'self'`; `connect-src 'self'`; allow `worker-src 'self' blob:` only if needed), no analytics. Static build only, no serverless functions.
+6. **Tests (step 13).** Playwright end-to-end flow with synthetic fixtures, performance checks (500-student parse < 3 s, 300-student PDF < 5 s), a network-silence check (no request carries file content), a no-storage check, and an idle-expiry check.
+
+Report progress to the PM as in TEAM.md.
