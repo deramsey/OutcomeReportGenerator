@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 import type { ParsedGradebook } from '../shared/types';
-import type { ParseFailure } from './codes';
+import type { ParseFailure, WorkerParseFailure } from './codes';
 import { parseGradebook } from './parser';
 
 export interface ParseRequest {
@@ -11,7 +11,7 @@ export interface ParseRequest {
 
 export type ParseResponse =
   | { ok: true; gradebook: ParsedGradebook }
-  | { ok: false; error: ParseFailure };
+  | { ok: false; error: WorkerParseFailure };
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -30,7 +30,7 @@ worker.addEventListener('message', ({ data }: MessageEvent<ParseRequest>) => {
         response = { ok: false, error: error as ParseFailure };
         break;
       default:
-        response = { ok: false, error: { code: 'not-a-gradebook', params: { fileName } } };
+        response = { ok: false, error: { code: 'unexpected', params: { fileName } } };
     }
   }
   worker.postMessage(response);
