@@ -8,5 +8,7 @@ private-samples/
 node_modules/
 dist/
 .vercel/
+playwright-report/
+test-results/
 .env*
 .DS_Store
