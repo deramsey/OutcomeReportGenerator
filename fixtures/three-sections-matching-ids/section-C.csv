@@ -1,0 +1,10 @@
+Student,ID,SIS User ID,SIS Login ID,Section,Project 1 (2001),Reading Check (2002),Labs Current Score,Labs Unposted Current Score,Labs Final Score,Labs Unposted Final Score,Current Score,Unposted Current Score,Final Score,Unposted Final Score,Current Grade,Unposted Current Grade,Final Grade,Unposted Final Grade
+    Points Possible,,,,,50,10,,,,,,,,,,,,
+"Student, Test",9999,S0009999,login9999,SYN-TEST,,,,,,,,,,,,,,
+"Lund, Erik",2300,S0002300,login2300,SYN102-03,50,8,,,,,,,,,,,,
+"Mbeki, Zola",2301,S0002301,login2301,SYN102-03,49,8,,,,,,,,,,,,
+"Nash, Cora",2302,S0002302,login2302,SYN102-03,35,8,,,,,,,,,,,,
+"Ortiz, Leo",2303,S0002303,login2303,SYN102-03,35,8,,,,,,,,,,,,
+"Park, Min",2304,S0002304,login2304,SYN102-03,34,8,,,,,,,,,,,,
+"Quinn, Ash",2305,S0002305,login2305,SYN102-03,12,8,,,,,,,,,,,,
+"Reyes, Dani",2306,S0002306,login2306,SYN102-03,0,8,,,,,,,,,,,,

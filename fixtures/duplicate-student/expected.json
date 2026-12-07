@@ -1,0 +1,28 @@
+{
+  "note": "Alvarez and Bishop appear in both files. Each is counted once; the first NON-BLANK score wins (Alvarez 9, Bishop 8). One duplicate-student warning per duplicated student.",
+  "merged": {
+    "studentCount": 7,
+    "duplicateWarnings": 2
+  },
+  "scenarios": [
+    {
+      "id": "quiz-70",
+      "assignment": "Quiz 1",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 7,
+        "met": 5,
+        "targetScorePoints": "7",
+        "successRateDisplay": "71.4",
+        "targetMet": true,
+        "resultText": "Target met: 71.4% vs target 70% (+1.4 points)"
+      }
+    }
+  ]
+}

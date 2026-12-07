@@ -1,0 +1,9 @@
+Student,ID,SIS User ID,SIS Login ID,Section,Project 1 (2001),Reading Check (2002),Labs Current Score,Labs Unposted Current Score,Labs Final Score,Labs Unposted Final Score,Current Score,Unposted Current Score,Final Score,Unposted Final Score,Current Grade,Unposted Current Grade,Final Grade,Unposted Final Grade
+    Points Possible,,,,,50,10,,,,,,,,,,,,
+"Student, Test",9999,S0009999,login9999,SYN-TEST,,,,,,,,,,,,,,
+"Adler, Noah",2100,S0002100,login2100,SYN102-01,50,8,,,,,,,,,,,,
+"Bhatt, Meera",2101,S0002101,login2101,SYN102-01,45,8,,,,,,,,,,,,
+"Carver, Eli",2102,S0002102,login2102,SYN102-01,40,8,,,,,,,,,,,,
+"Dubois, Lea",2103,S0002103,login2103,SYN102-01,35,8,,,,,,,,,,,,
+"Eze, Tobi",2104,S0002104,login2104,SYN102-01,30,8,,,,,,,,,,,,
+"Ford, Jade",2105,S0002105,login2105,SYN102-01,25,8,,,,,,,,,,,,

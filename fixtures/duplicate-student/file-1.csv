@@ -1,0 +1,8 @@
+Student,ID,SIS User ID,SIS Login ID,Section,Quiz 1 (6001),Labs Current Score,Labs Unposted Current Score,Labs Final Score,Labs Unposted Final Score,Current Score,Unposted Current Score,Final Score,Unposted Final Score,Current Grade,Unposted Current Grade,Final Grade,Unposted Final Grade
+    Points Possible,,,,,10,,,,,,,,,,,,
+"Student, Test",9999,S0009999,login9999,SYN-TEST,,,,,,,,,,,,,
+"Alvarez, Eva",7001,S0007001,login7001,SYN105-01,9,,,,,,,,,,,,
+"Bishop, Cal",7002,S0007002,login7002,SYN105-01,,,,,,,,,,,,,
+"Cole, Dee",7003,S0007003,login7003,SYN105-01,10,,,,,,,,,,,,
+"Drake, Fay",7004,S0007004,login7004,SYN105-01,6,,,,,,,,,,,,
+"Eaton, Gus",7005,S0007005,login7005,SYN105-01,7,,,,,,,,,,,,
