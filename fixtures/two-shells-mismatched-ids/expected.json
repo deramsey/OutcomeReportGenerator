@@ -1,0 +1,81 @@
+{
+  "note": "Midterm Project has different Canvas IDs but equal name and points: PROPOSED for user confirmation. Reflection has different IDs and different points: NOT proposed (stays two separate assignments). Lab 1 has the SAME ID with points 20 vs 25: blocking points-possible conflict until the user picks 20 or 25.",
+  "merged": {
+    "studentCount": 11,
+    "proposals": [
+      {
+        "name": "Midterm Project",
+        "pointsPossible": "100"
+      }
+    ],
+    "conflicts": [
+      {
+        "name": "Lab 1",
+        "options": [
+          "20",
+          "25"
+        ]
+      }
+    ],
+    "reflectionSeparate": true
+  },
+  "scenarios": [
+    {
+      "id": "midterm-confirmed-match",
+      "precondition": "user confirms the Midterm Project proposal",
+      "assignment": "Midterm Project",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 11,
+        "met": 6,
+        "targetScorePoints": "70",
+        "successRateDisplay": "54.5",
+        "targetMet": false
+      }
+    },
+    {
+      "id": "lab1-choose-20",
+      "precondition": "user picks points possible 20",
+      "assignment": "Lab 1",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "50",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 11,
+        "met": 6,
+        "targetScorePoints": "14",
+        "successRateDisplay": "54.5",
+        "targetMet": true
+      }
+    },
+    {
+      "id": "lab1-choose-25",
+      "precondition": "user picks points possible 25",
+      "assignment": "Lab 1",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "50",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 11,
+        "met": 4,
+        "targetScorePoints": "17.5",
+        "successRateDisplay": "36.4",
+        "targetMet": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "note": "Synthetic. Test Student row (Student, Test) must be excluded and listed in the upload summary. 12 real students, 1 section. Pass/Fail Check is a true assignment column (header ends in an ID) so it is listed, but every score is nonNumeric, so a report on it fails with no-counted-students.",
+  "parse": {
+    "studentCount": 12,
+    "sections": [
+      "SYN101-01"
+    ],
+    "excludedTestStudent": true,
+    "assignments": [
+      {
+        "name": "Essay 1",
+        "canvasId": "1001",
+        "pointsPossible": "30"
+      },
+      {
+        "name": "Quiz, Part 1",
+        "canvasId": "1002",
+        "pointsPossible": "3"
+      },
+      {
+        "name": "\"Design\" Review 🖳",
+        "canvasId": "1003",
+        "pointsPossible": "20"
+      },
+      {
+        "name": "Pass/Fail Check",
+        "canvasId": "1004",
+        "pointsPossible": "1"
+      }
+    ],
+    "notAssignments": [
+      "Labs Current Score",
+      "Current Score",
+      "Final Grade",
+      "Unposted Final Grade"
+    ],
+    "essayStatusCounts": {
+      "scored": 8,
+      "blank": 2,
+      "excused": 1,
+      "nonNumeric": 1
+    }
+  },
+  "scenarios": [
+    {
+      "id": "essay-points-exclude",
+      "assignment": "Essay 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "21",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 8,
+        "met": 5,
+        "excused": 1,
+        "blank": 2,
+        "nonNumeric": 1,
+        "successRateDisplay": "62.5",
+        "targetMet": false,
+        "targetScorePoints": "21",
+        "targetScorePercent": "70",
+        "showSection": false,
+        "resultText": "Target not met: 62.5% vs target 70% (-7.5 points)",
+        "successRateText": "62.5% (5 of 8 students)",
+        "targetScoreText": "Target score: 21 of 30 points (70%)",
+        "anonymizedScoresInOrder": [
+          "30",
+          "27",
+          "24",
+          "21",
+          "21",
+          "20.5",
+          "18",
+          "15"
+        ]
+      }
+    },
+    {
+      "id": "essay-percent-same-as-points",
+      "assignment": "Essay 1",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 8,
+        "met": 5,
+        "successRateDisplay": "62.5",
+        "targetMet": false,
+        "targetScorePoints": "21",
+        "targetScorePercent": "70"
+      }
+    },
+    {
+      "id": "essay-blanks-as-zero",
+      "assignment": "Essay 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "21",
+        "targetRate": "70",
+        "blankPolicy": "zero",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 10,
+        "met": 5,
+        "excused": 1,
+        "blank": 2,
+        "nonNumeric": 1,
+        "successRateDisplay": "50.0",
+        "targetMet": false
+      }
+    },
+    {
+      "id": "essay-score-equals-target",
+      "assignment": "Essay 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "20.5",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 8,
+        "met": 6,
+        "successRateDisplay": "75.0",
+        "targetMet": true,
+        "resultText": "Target met: 75.0% vs target 70% (+5.0 points)"
+      }
+    },
+    {
+      "id": "essay-rate-equals-target-rate",
+      "assignment": "Essay 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "21",
+        "targetRate": "62.5",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 8,
+        "met": 5,
+        "successRateDisplay": "62.5",
+        "targetMet": true
+      }
+    },
+    {
+      "id": "essay-named-order",
+      "assignment": "Essay 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "21",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": false
+      },
+      "expect": {
+        "counted": 8,
+        "met": 5,
+        "namedLastNamesInOrder": [
+          "Brennan",
+          "Castillo",
+          "Haddad",
+          "Lindqvist",
+          "Moreau",
+          "Okafor",
+          "Rivera",
+          "Tanaka"
+        ],
+        "anonymized": false
+      }
+    },
+    {
+      "id": "quiz-decimal-trap-percent",
+      "assignment": "Quiz, Part 1",
+      "note": "70% of 3 points is exactly 2.1 (JS floats give 2.0999999999999996). Scores equal to 2.1 MUST count as met.",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "60",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 12,
+        "met": 8,
+        "targetScorePoints": "2.1",
+        "successRateDisplay": "66.7",
+        "targetMet": true
+      }
+    },
+    {
+      "id": "quiz-unrounded-rate-decides",
+      "assignment": "Quiz, Part 1",
+      "note": "8/12 = 66.666...% which displays 66.7 but is LESS than target 66.7, so target not met.",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "66.7",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 12,
+        "met": 8,
+        "successRateDisplay": "66.7",
+        "targetMet": false
+      }
+    },
+    {
+      "id": "design-two-blank-policy",
+      "assignment": "\"Design\" Review 🖳",
+      "options": {
+        "targetMode": "percent",
+        "targetValue": "60",
+        "targetRate": "50",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 10,
+        "met": 7,
+        "blank": 2,
+        "excused": 0,
+        "nonNumeric": 0,
+        "targetScorePoints": "12",
+        "successRateDisplay": "70.0",
+        "targetMet": true
+      }
+    },
+    {
+      "id": "passfail-nothing-to-count",
+      "assignment": "Pass/Fail Check",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "1",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "error": "no-counted-students",
+        "nonNumeric": 12
+      }
+    }
+  ]
+}

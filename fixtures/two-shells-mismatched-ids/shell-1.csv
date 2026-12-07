@@ -1,0 +1,9 @@
+Student,ID,SIS User ID,SIS Login ID,Section,Midterm Project (3001),Reflection (3002),Lab 1 (5001),Labs Current Score,Labs Unposted Current Score,Labs Final Score,Labs Unposted Final Score,Current Score,Unposted Current Score,Final Score,Unposted Final Score,Current Grade,Unposted Current Grade,Final Grade,Unposted Final Grade
+    Points Possible,,,,,100,10,20,,,,,,,,,,,,
+"Student, Test",9999,S0009999,login9999,SYN-TEST,,,,,,,,,,,,,,,
+"Ames, Pia",4100,S0004100,login4100,SYN104-01,95,9,20,,,,,,,,,,,,
+"Bell, Raj",4101,S0004101,login4101,SYN104-01,88,9,18,,,,,,,,,,,,
+"Cruz, Ana",4102,S0004102,login4102,SYN104-01,70,9,14,,,,,,,,,,,,
+"Dean, Max",4103,S0004103,login4103,SYN104-01,70,9,10,,,,,,,,,,,,
+"Ellis, Uma",4104,S0004104,login4104,SYN104-01,60,9,8,,,,,,,,,,,,
+"Frost, Ty",4105,S0004105,login4105,SYN104-01,40,9,5,,,,,,,,,,,,

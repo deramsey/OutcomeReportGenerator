@@ -1,0 +1,21 @@
+{
+  "note": "Each file must be rejected with a ParseError. The >25 MB case is generated inside the test (repeat rows), not stored.",
+  "cases": [
+    {
+      "file": "not-a-gradebook.csv",
+      "code": "not-a-gradebook"
+    },
+    {
+      "file": "empty.csv",
+      "code": "empty"
+    },
+    {
+      "file": "latin1.csv",
+      "code": "wrong-encoding"
+    },
+    {
+      "generated": "over 25 MB",
+      "code": "too-large"
+    }
+  ]
+}
