@@ -1,0 +1,121 @@
+/* Design tokens — Assignment Target Success Report
+ * Visual direction: Minimalist Swiss academic utility.
+ * Privacy invariant: Pure system fonts only (zero third-party font or CDN requests).
+ * Accessibility invariant: All text tokens >= 4.5:1 contrast; interactive boundaries >= 3:1.
+ * Shape lock: cards 12px, controls/tables/alerts 8px, status pills 9999px, bar/tags 6px.
+ */
+
+:root {
+  /* Locked single accent: Deep Academic Navy */
+  --color-accent: #1e3a5f;
+  --color-accent-hover: #152b47;
+  --color-accent-active: #0f2036;
+  --color-accent-soft: #edf2f8;
+  --color-accent-muted: #46607e;
+  --color-on-accent: #ffffff;
+
+  /* Single neutral family: Cool Slate */
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-surface-hover: #f4f7fb;
+
+  /* Typography inks (verified >= 4.5:1 on both #ffffff and #f8fafc) */
+  --color-ink: #0f172a;
+  --color-ink-secondary: #334155;
+  --color-ink-muted: #475569;
+
+  /* Structural vs interactive borders */
+  --color-border-subtle: #e2e8f0;
+  --color-border: #cbd5e1;
+  /* Input/control border >= 3:1 against #ffffff (4.76:1) per WCAG 1.4.11 */
+  --color-border-control: #64748b;
+  --color-border-control-hover: #334155;
+
+  /* Semantic status palette (always paired with icon + explicit text) */
+  --color-success-ink: #14532d;
+  --color-success-fill: #15803d;
+  --color-success-bg: #dcfce7;
+  --color-success-surface: #f0fdf4;
+  --color-success-border: #86efac;
+
+  --color-warning-ink: #7c2d12;
+  --color-warning-accent: #b45309;
+  --color-warning-bg: #fef3c7;
+  --color-warning-surface: #fffbeb;
+  --color-warning-border: #f59e0b;
+
+  --color-error-ink: #7f1d1d;
+  --color-error-fill: #b91c1c;
+  --color-error-bg: #fee2e2;
+  --color-error-surface: #fef2f2;
+  --color-error-border: #f87171;
+
+  --color-info-ink: #1e3a5f;
+  --color-info-surface: #eff6ff;
+  --color-info-border: #93c5fd;
+
+  /* Privacy badge */
+  --color-badge-bg: #e2e8f0;
+  --color-badge-ink: #1e293b;
+
+  /* Typography — pure local system fonts, zero network requests */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', monospace;
+
+  --text-xs: 0.75rem;    /* 12px — auxiliary tags/ticks only */
+  --text-sm: 0.875rem;   /* 14px — secondary labels, helper text */
+  --text-base: 1rem;     /* 16px — primary body & inputs */
+  --text-lg: 1.125rem;   /* 18px — card headings */
+  --text-xl: 1.25rem;    /* 20px — app title / report title */
+  --text-2xl: 1.5rem;    /* 24px — section emphasis */
+  --text-hero: 2.5rem;   /* 40px — success rate hero metric */
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+
+  /* Shape lock */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  /* Spacing scale (4px grid) */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+
+  /* Subtle elevation */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-report: 0 1px 3px rgba(15, 23, 42, 0.06),
+    0 6px 18px rgba(15, 23, 42, 0.05);
+
+  /* Focus ring */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: #1e3a5f;
+
+  /* Motion (subtle, calm, < 200ms) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+
+  /* Layout */
+  --container-max: 1120px;
+  --container-narrow: 820px;
+
+  /* Z-index scale */
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-skip: 50;
+}
