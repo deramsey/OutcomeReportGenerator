@@ -108,6 +108,23 @@ export const ui = {
     fields: { course: 'Course', term: 'Term', outcome: 'Outcome or SLO', instructor: 'Instructor', notes: 'Notes' },
   },
 
+  pdf: {
+    generated: (date: string) => `Generated ${date}`,
+    page: (current: number, total: number) => `Page ${current} of ${total}`,
+    anonymized: 'Student names anonymized',
+    named: 'Student names shown',
+    successRate: 'Class success rate',
+    comparison: 'Success rate against target',
+    countingRules: 'Counting rules',
+    tableHeading: 'Student results',
+    columns: { student: 'Student', section: 'Section', score: 'Score', percent: 'Percent', result: 'Result' },
+    met: 'Met',
+    notMet: 'Not met',
+    sourceFiles: (names: string) => `Source: ${names}`,
+    barAlt: (rate: string, target: string) => `Bar from 0 to 100 percent filled to ${rate} percent, with a marker at the target of ${target} percent.`,
+    language: 'en-US',
+  },
+
   preview: {
     heading: 'Preview your report',
     updating: 'Updating preview…',
