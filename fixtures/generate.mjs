@@ -1,3 +1,4 @@
+/* global Buffer, console */
 // PM-owned. Generates SYNTHETIC Canvas-style gradebook exports and expected answers.
 // Expected answers are written by hand below (integer/known arithmetic), NOT computed by app code.
 // Run: node fixtures/generate.mjs   (output is committed; developers must not edit fixtures)
