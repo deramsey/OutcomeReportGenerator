@@ -1,0 +1,12 @@
+# Real student data: never commit
+*_Grades-*.csv
+private-samples/
+*.csv
+!fixtures/**/*.csv
+
+# Tooling
+node_modules/
+dist/
+.vercel/
+.env*
+.DS_Store
