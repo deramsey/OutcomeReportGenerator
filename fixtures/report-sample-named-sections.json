@@ -1,0 +1,295 @@
+{
+  "title": "Final Portfolio: Responsive Web Site",
+  "headerFields": {
+    "course": "WEB 140 Web Development I",
+    "term": "Fall 2026",
+    "outcome": "SLO 2: Build a standards-based web page",
+    "instructor": "Prof. Example",
+    "notes": "Synthetic sample data for layout work."
+  },
+  "pointsPossible": "30",
+  "targetScorePoints": "21",
+  "targetScorePercent": "70",
+  "targetScoreText": "Target score: 21 of 30 points (70%)",
+  "counted": 37,
+  "met": 29,
+  "excused": 2,
+  "blank": 3,
+  "nonNumeric": 1,
+  "successRateDisplay": "78.4",
+  "successRateText": "78.4% (29 of 37 students)",
+  "targetRate": "70",
+  "targetMet": true,
+  "resultText": "Target met: 78.4% vs target 70% (+8.4 points)",
+  "countingRulesText": "Blank scores are not counted. Left out: 2 excused, 3 blank, 1 non-numeric.",
+  "showSection": true,
+  "anonymized": false,
+  "rows": [
+    {
+      "label": "Abbott, Ava",
+      "section": "SYN106-01",
+      "score": "30",
+      "percent": "100.0%",
+      "met": true
+    },
+    {
+      "label": "Archer, Ava",
+      "section": "SYN106-03",
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Baker, Ben",
+      "section": "SYN106-02",
+      "score": "30",
+      "percent": "100.0%",
+      "met": true
+    },
+    {
+      "label": "Burke, Ben",
+      "section": "SYN106-01",
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Chavez, Cy",
+      "section": "SYN106-03",
+      "score": "29",
+      "percent": "96.7%",
+      "met": true
+    },
+    {
+      "label": "Cho, Cy",
+      "section": "SYN106-02",
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Dalton, Dina",
+      "section": "SYN106-03",
+      "score": "20",
+      "percent": "66.7%",
+      "met": false
+    },
+    {
+      "label": "Dixon, Dina",
+      "section": "SYN106-01",
+      "score": "29",
+      "percent": "96.7%",
+      "met": true
+    },
+    {
+      "label": "Estrada, Eli",
+      "section": "SYN106-01",
+      "score": "19.5",
+      "percent": "65.0%",
+      "met": false
+    },
+    {
+      "label": "Evans, Eli",
+      "section": "SYN106-02",
+      "score": "28",
+      "percent": "93.3%",
+      "met": true
+    },
+    {
+      "label": "Flores, Fran",
+      "section": "SYN106-03",
+      "score": "28",
+      "percent": "93.3%",
+      "met": true
+    },
+    {
+      "label": "Foster, Fran",
+      "section": "SYN106-02",
+      "score": "19",
+      "percent": "63.3%",
+      "met": false
+    },
+    {
+      "label": "Garcia, Gio",
+      "section": "SYN106-01",
+      "score": "28",
+      "percent": "93.3%",
+      "met": true
+    },
+    {
+      "label": "Gill, Gio",
+      "section": "SYN106-03",
+      "score": "18",
+      "percent": "60.0%",
+      "met": false
+    },
+    {
+      "label": "Hart, Hana",
+      "section": "SYN106-01",
+      "score": "17",
+      "percent": "56.7%",
+      "met": false
+    },
+    {
+      "label": "Hughes, Hana",
+      "section": "SYN106-02",
+      "score": "27",
+      "percent": "90.0%",
+      "met": true
+    },
+    {
+      "label": "Ibrahim, Ian",
+      "section": "SYN106-03",
+      "score": "27",
+      "percent": "90.0%",
+      "met": true
+    },
+    {
+      "label": "Iyer, Ian",
+      "section": "SYN106-02",
+      "score": "15",
+      "percent": "50.0%",
+      "met": false
+    },
+    {
+      "label": "Jensen, Joy",
+      "section": "SYN106-01",
+      "score": "26",
+      "percent": "86.7%",
+      "met": true
+    },
+    {
+      "label": "Jordan, Joy",
+      "section": "SYN106-03",
+      "score": "12",
+      "percent": "40.0%",
+      "met": false
+    },
+    {
+      "label": "Khan, Kofi",
+      "section": "SYN106-01",
+      "score": "9",
+      "percent": "30.0%",
+      "met": false
+    },
+    {
+      "label": "Kim, Kofi",
+      "section": "SYN106-02",
+      "score": "26",
+      "percent": "86.7%",
+      "met": true
+    },
+    {
+      "label": "Lopez, Lena",
+      "section": "SYN106-03",
+      "score": "25.5",
+      "percent": "85.0%",
+      "met": true
+    },
+    {
+      "label": "Mendez, Milo",
+      "section": "SYN106-01",
+      "score": "25",
+      "percent": "83.3%",
+      "met": true
+    },
+    {
+      "label": "Nguyen, Nia",
+      "section": "SYN106-02",
+      "score": "25",
+      "percent": "83.3%",
+      "met": true
+    },
+    {
+      "label": "Olsen, Omar",
+      "section": "SYN106-03",
+      "score": "24",
+      "percent": "80.0%",
+      "met": true
+    },
+    {
+      "label": "Patel, Pru",
+      "section": "SYN106-01",
+      "score": "24",
+      "percent": "80.0%",
+      "met": true
+    },
+    {
+      "label": "Quigley, Quin",
+      "section": "SYN106-02",
+      "score": "24",
+      "percent": "80.0%",
+      "met": true
+    },
+    {
+      "label": "Roberts, Rae",
+      "section": "SYN106-03",
+      "score": "23.5",
+      "percent": "78.3%",
+      "met": true
+    },
+    {
+      "label": "Shah, Sol",
+      "section": "SYN106-01",
+      "score": "23",
+      "percent": "76.7%",
+      "met": true
+    },
+    {
+      "label": "Turner, Tess",
+      "section": "SYN106-02",
+      "score": "23",
+      "percent": "76.7%",
+      "met": true
+    },
+    {
+      "label": "Underwood, Uri",
+      "section": "SYN106-03",
+      "score": "22",
+      "percent": "73.3%",
+      "met": true
+    },
+    {
+      "label": "Vasquez, Vee",
+      "section": "SYN106-01",
+      "score": "22",
+      "percent": "73.3%",
+      "met": true
+    },
+    {
+      "label": "Walker, Wes",
+      "section": "SYN106-02",
+      "score": "22",
+      "percent": "73.3%",
+      "met": true
+    },
+    {
+      "label": "Xu, Xan",
+      "section": "SYN106-03",
+      "score": "21.5",
+      "percent": "71.7%",
+      "met": true
+    },
+    {
+      "label": "Young, Yara",
+      "section": "SYN106-01",
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Zimmer, Zed",
+      "section": "SYN106-02",
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    }
+  ],
+  "sourceFiles": [
+    "section-1.csv",
+    "section-2.csv",
+    "section-3.csv"
+  ],
+  "generatedDate": "2026-12-07",
+  "fileName": "Final Portfolio - Responsive Web Site - 2026-12-07.pdf"
+}

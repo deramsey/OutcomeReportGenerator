@@ -1,0 +1,287 @@
+{
+  "title": "Quiz 3: Selectors, Specificity, and the Cascade (a deliberately long assignment title to test wrapping in the PDF header)",
+  "headerFields": {},
+  "pointsPossible": "30",
+  "targetScorePoints": "21",
+  "targetScorePercent": "70",
+  "targetScoreText": "Target score: 21 of 30 points (70%)",
+  "counted": 37,
+  "met": 20,
+  "excused": 2,
+  "blank": 3,
+  "nonNumeric": 1,
+  "successRateDisplay": "54.1",
+  "successRateText": "54.1% (20 of 37 students)",
+  "targetRate": "70",
+  "targetMet": false,
+  "resultText": "Target not met: 54.1% vs target 70% (-15.9 points)",
+  "countingRulesText": "Blank scores are not counted. Left out: 2 excused, 3 blank, 1 non-numeric.",
+  "showSection": false,
+  "anonymized": true,
+  "rows": [
+    {
+      "label": "Student 1",
+      "section": null,
+      "score": "30",
+      "percent": "100.0%",
+      "met": true
+    },
+    {
+      "label": "Student 2",
+      "section": null,
+      "score": "30",
+      "percent": "100.0%",
+      "met": true
+    },
+    {
+      "label": "Student 3",
+      "section": null,
+      "score": "29",
+      "percent": "96.7%",
+      "met": true
+    },
+    {
+      "label": "Student 4",
+      "section": null,
+      "score": "29",
+      "percent": "96.7%",
+      "met": true
+    },
+    {
+      "label": "Student 5",
+      "section": null,
+      "score": "28",
+      "percent": "93.3%",
+      "met": true
+    },
+    {
+      "label": "Student 6",
+      "section": null,
+      "score": "28",
+      "percent": "93.3%",
+      "met": true
+    },
+    {
+      "label": "Student 7",
+      "section": null,
+      "score": "28",
+      "percent": "93.3%",
+      "met": true
+    },
+    {
+      "label": "Student 8",
+      "section": null,
+      "score": "27",
+      "percent": "90.0%",
+      "met": true
+    },
+    {
+      "label": "Student 9",
+      "section": null,
+      "score": "27",
+      "percent": "90.0%",
+      "met": true
+    },
+    {
+      "label": "Student 10",
+      "section": null,
+      "score": "26",
+      "percent": "86.7%",
+      "met": true
+    },
+    {
+      "label": "Student 11",
+      "section": null,
+      "score": "26",
+      "percent": "86.7%",
+      "met": true
+    },
+    {
+      "label": "Student 12",
+      "section": null,
+      "score": "25.5",
+      "percent": "85.0%",
+      "met": true
+    },
+    {
+      "label": "Student 13",
+      "section": null,
+      "score": "25",
+      "percent": "83.3%",
+      "met": true
+    },
+    {
+      "label": "Student 14",
+      "section": null,
+      "score": "25",
+      "percent": "83.3%",
+      "met": true
+    },
+    {
+      "label": "Student 15",
+      "section": null,
+      "score": "24",
+      "percent": "80.0%",
+      "met": true
+    },
+    {
+      "label": "Student 16",
+      "section": null,
+      "score": "24",
+      "percent": "80.0%",
+      "met": true
+    },
+    {
+      "label": "Student 17",
+      "section": null,
+      "score": "24",
+      "percent": "80.0%",
+      "met": true
+    },
+    {
+      "label": "Student 18",
+      "section": null,
+      "score": "23.5",
+      "percent": "78.3%",
+      "met": true
+    },
+    {
+      "label": "Student 19",
+      "section": null,
+      "score": "23",
+      "percent": "76.7%",
+      "met": true
+    },
+    {
+      "label": "Student 20",
+      "section": null,
+      "score": "23",
+      "percent": "76.7%",
+      "met": true
+    },
+    {
+      "label": "Student 21",
+      "section": null,
+      "score": "22",
+      "percent": "73.3%",
+      "met": true
+    },
+    {
+      "label": "Student 22",
+      "section": null,
+      "score": "22",
+      "percent": "73.3%",
+      "met": true
+    },
+    {
+      "label": "Student 23",
+      "section": null,
+      "score": "22",
+      "percent": "73.3%",
+      "met": true
+    },
+    {
+      "label": "Student 24",
+      "section": null,
+      "score": "21.5",
+      "percent": "71.7%",
+      "met": true
+    },
+    {
+      "label": "Student 25",
+      "section": null,
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Student 26",
+      "section": null,
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Student 27",
+      "section": null,
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Student 28",
+      "section": null,
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Student 29",
+      "section": null,
+      "score": "21",
+      "percent": "70.0%",
+      "met": true
+    },
+    {
+      "label": "Student 30",
+      "section": null,
+      "score": "20",
+      "percent": "66.7%",
+      "met": false
+    },
+    {
+      "label": "Student 31",
+      "section": null,
+      "score": "19.5",
+      "percent": "65.0%",
+      "met": false
+    },
+    {
+      "label": "Student 32",
+      "section": null,
+      "score": "19",
+      "percent": "63.3%",
+      "met": false
+    },
+    {
+      "label": "Student 33",
+      "section": null,
+      "score": "18",
+      "percent": "60.0%",
+      "met": false
+    },
+    {
+      "label": "Student 34",
+      "section": null,
+      "score": "17",
+      "percent": "56.7%",
+      "met": false
+    },
+    {
+      "label": "Student 35",
+      "section": null,
+      "score": "15",
+      "percent": "50.0%",
+      "met": false
+    },
+    {
+      "label": "Student 36",
+      "section": null,
+      "score": "12",
+      "percent": "40.0%",
+      "met": false
+    },
+    {
+      "label": "Student 37",
+      "section": null,
+      "score": "9",
+      "percent": "30.0%",
+      "met": false
+    }
+  ],
+  "sourceFiles": [
+    "gradebook.csv"
+  ],
+  "generatedDate": "2026-12-07",
+  "fileName": "Final Portfolio - Responsive Web Site - 2026-12-07.pdf"
+}

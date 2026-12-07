@@ -1,0 +1,41 @@
+{
+  "note": "One file, two sections (6 and 3 students). Anonymized: Section column HIDDEN (one section has < 5 counted students). Named: Section column shown (more than one section).",
+  "scenarios": [
+    {
+      "id": "anon-hides-section",
+      "assignment": "Project 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "35",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 9,
+        "met": 5,
+        "successRateDisplay": "55.6",
+        "targetMet": false,
+        "showSection": false
+      }
+    },
+    {
+      "id": "named-shows-section",
+      "assignment": "Project 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "35",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": false
+      },
+      "expect": {
+        "counted": 9,
+        "met": 5,
+        "successRateDisplay": "55.6",
+        "targetMet": false,
+        "showSection": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+Student,ID,SIS User ID,SIS Login ID,Section,Project 1 (2001),Reading Check (2002),Labs Current Score,Labs Unposted Current Score,Labs Final Score,Labs Unposted Final Score,Current Score,Unposted Current Score,Final Score,Unposted Final Score,Current Grade,Unposted Current Grade,Final Grade,Unposted Final Grade
+    Points Possible,,,,,50,10,,,,,,,,,,,,
+"Student, Test",9999,S0009999,login9999,SYN-TEST,,,,,,,,,,,,,,
+"Gomez, Rosa",2200,S0002200,login2200,SYN102-02,48,8,,,,,,,,,,,,
+"Hale, Ivan",2201,S0002201,login2201,SYN102-02,36,8,,,,,,,,,,,,
+"Ito, Yuki",2202,S0002202,login2202,SYN102-02,34,8,,,,,,,,,,,,
+"Jones, Kai",2203,S0002203,login2203,SYN102-02,20,8,,,,,,,,,,,,
+"Kaur, Nina",2204,S0002204,login2204,SYN102-02,10,8,,,,,,,,,,,,

@@ -1,0 +1,40 @@
+{
+  "note": "Same assignment IDs across three files: one merged class of 18 students (each file also has a Test Student, excluded). Every section has >= 5 counted students so the Section column is shown even when anonymized.",
+  "merged": {
+    "studentCount": 18,
+    "sections": [
+      "SYN102-01",
+      "SYN102-02",
+      "SYN102-03"
+    ],
+    "sectionStudentCounts": {
+      "SYN102-01": 6,
+      "SYN102-02": 5,
+      "SYN102-03": 7
+    },
+    "proposals": 0,
+    "conflicts": 0
+  },
+  "scenarios": [
+    {
+      "id": "project-35-points",
+      "assignment": "Project 1",
+      "options": {
+        "targetMode": "points",
+        "targetValue": "35",
+        "targetRate": "70",
+        "blankPolicy": "exclude",
+        "anonymize": true
+      },
+      "expect": {
+        "counted": 18,
+        "met": 10,
+        "successRateDisplay": "55.6",
+        "targetMet": false,
+        "showSection": true,
+        "targetScorePercent": "70",
+        "resultText": "Target not met: 55.6% vs target 70% (-14.4 points)"
+      }
+    }
+  ]
+}
