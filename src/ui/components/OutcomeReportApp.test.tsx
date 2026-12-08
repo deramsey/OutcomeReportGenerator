@@ -217,12 +217,28 @@ function createMockController(initialMerged: MergedClass | null = null) {
       if (!state.merged) return [];
       return state.merged.assignments.map((a) => ({
         key: a.key,
+        kind: a.kind,
         name: a.name,
         pointsPossible: a.pointsPossible,
         scoredCount: a.kind === 'category' || a.kind === 'total' ? 5 : 6,
       }));
     },
-    targetEquivalent(_key, mode, value) {
+    getTargetBasis(selection) {
+      if (selection.useTotal) return { pointsPossible: '100', percentOnly: true };
+      const selected = (state.merged?.assignments ?? []).filter((a) =>
+        selection.assignmentKeys.includes(a.key),
+      );
+      if (selected.length === 0) return { pointsPossible: null, percentOnly: false };
+      if (selected.some((a) => a.kind !== 'assignment')) {
+        return { pointsPossible: '100', percentOnly: true };
+      }
+      const first = selected[0].pointsPossible;
+      const allSame = selected.every((a) => a.pointsPossible === first);
+      return allSame
+        ? { pointsPossible: first, percentOnly: false }
+        : { pointsPossible: '100', percentOnly: true };
+    },
+    targetEquivalent(_selection, mode, value) {
       return mode === 'points' ? '70' : value === '70' ? '7' : '7';
     },
     checkTarget(): AppWarning[] {

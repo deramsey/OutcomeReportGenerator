@@ -1,8 +1,10 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReportController } from '../../app/controller';
+import {
+  createDefaultReportOptions,
+  type ReportController,
+} from '../../app/controller';
 import { message, ui } from '../../shared/messages';
 import type {
-  AssignmentKind,
   CalcError,
   MergeChoices,
   Report,
@@ -12,7 +14,7 @@ import type {
 import { useControllerState } from '../hooks/useControllerState';
 import { InfoIcon } from '../icons';
 import { isCalcError, type StepId } from '../types';
-import { compareDecimalStrings, isValidDecimalString } from '../utils/decimalCompare';
+import { isValidDecimalString } from '../utils/decimalCompare';
 import { HeaderBar } from './HeaderBar';
 import { Step1Upload } from './Step1Upload';
 import { type SelectableItem, Step2Assignment } from './Step2Assignment';
@@ -27,20 +29,6 @@ function createDefaultChoices(): MergeChoices {
   };
 }
 
-function createDefaultOptions(): ReportOptions {
-  return {
-    useTotal: false,
-    assignmentKeys: [],
-    targetEnabled: true,
-    targetMode: 'percent',
-    targetValue: '70',
-    targetRate: '70',
-    anonymize: false,
-    blankPolicy: 'exclude',
-    headerFields: {},
-  };
-}
-
 export interface OutcomeReportAppProps {
   controller: ReportController;
 }
@@ -52,7 +40,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   const [currentStep, setCurrentStep] = useState<StepId>(1);
   const [focusRequest, setFocusRequest] = useState<{ step: StepId; seq: number } | null>(null);
   const [choices, setChoices] = useState<MergeChoices>(createDefaultChoices);
-  const [options, setOptions] = useState<ReportOptions>(createDefaultOptions);
+  const [options, setOptions] = useState<ReportOptions>(createDefaultReportOptions);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -93,7 +81,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   useEffect(() => {
     if (sessionExpired && !prevExpiredRef.current) {
       setChoices(createDefaultChoices());
-      setOptions(createDefaultOptions());
+      setOptions(createDefaultReportOptions());
       setDownloadError(null);
       setCurrentStep(1);
       announce(message('session-expired'));
@@ -104,13 +92,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
 
   const selectableItems: SelectableItem[] = useMemo(() => {
     if (!merged) return [];
-    const kindByKey = new Map<string, AssignmentKind>(
-      merged.assignments.map((assignment) => [assignment.key, assignment.kind ?? 'assignment']),
-    );
-    return controller.listAssignments().map((option) => ({
-      ...option,
-      kind: kindByKey.get(option.key) ?? 'assignment',
-    }));
+    return controller.listAssignments();
   }, [controller, merged]);
 
   const hasTotalItem = useMemo(
@@ -166,58 +148,38 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     }
   }, [focusRequest, effectiveStep]);
 
-  // Determine whether Points mode is allowed for the current selection (no JS floats).
+  const selection = useMemo(
+    () => ({ useTotal: options.useTotal, assignmentKeys: options.assignmentKeys }),
+    [options.useTotal, options.assignmentKeys],
+  );
+
+  // Target basis comes strictly from the controller (zero basis/float math in the UI).
   const { pointsModeAllowed, pointsBasis, pointsDisabledReason } = useMemo(() => {
-    if (options.useTotal) {
-      return {
-        pointsModeAllowed: false,
-        pointsBasis: '100',
-        pointsDisabledReason: ui.targets.pointsDisabledPercentOnly,
-      };
-    }
-    if (selectedItems.length === 0) {
+    if (!step3Unlocked) {
       return {
         pointsModeAllowed: true,
         pointsBasis: null,
         pointsDisabledReason: null,
       };
     }
-    if (selectedItems.some((item) => item.kind === 'category')) {
-      return {
-        pointsModeAllowed: false,
-        pointsBasis: '100',
-        pointsDisabledReason:
-          selectedItems.length === 1
-            ? ui.targets.pointsDisabledPercentOnly
-            : ui.targets.pointsDisabledMixedBasis,
-      };
-    }
-    const firstPoints = selectedItems[0].pointsPossible;
-    if (firstPoints === null) {
+    const basis = controller.getTargetBasis(selection);
+    if (!basis.percentOnly) {
       return {
         pointsModeAllowed: true,
-        pointsBasis: null,
+        pointsBasis: basis.pointsPossible,
         pointsDisabledReason: null,
       };
     }
-    const allSamePoints = selectedItems.every(
-      (item) =>
-        item.pointsPossible !== null &&
-        compareDecimalStrings(item.pointsPossible, firstPoints) === 0,
-    );
-    if (!allSamePoints) {
-      return {
-        pointsModeAllowed: false,
-        pointsBasis: '100',
-        pointsDisabledReason: ui.targets.pointsDisabledMixedBasis,
-      };
-    }
+    const isSinglePercentSource =
+      options.useTotal || (selectedItems.length === 1 && selectedItems[0].kind === 'category');
     return {
-      pointsModeAllowed: true,
-      pointsBasis: firstPoints,
-      pointsDisabledReason: null,
+      pointsModeAllowed: false,
+      pointsBasis: basis.pointsPossible,
+      pointsDisabledReason: isSinglePercentSource
+        ? ui.targets.pointsDisabledPercentOnly
+        : ui.targets.pointsDisabledMixedBasis,
     };
-  }, [options.useTotal, selectedItems]);
+  }, [controller, options.useTotal, selectedItems, selection, step3Unlocked]);
 
   const effectiveOptions: ReportOptions = useMemo(() => {
     if (!pointsModeAllowed && options.targetMode === 'points') {
@@ -233,14 +195,12 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
 
   const targetEquivalent = useMemo(() => {
     if (!step3Unlocked || !effectiveOptions.targetEnabled || !pointsModeAllowed) return null;
-    const referenceKey = effectiveOptions.assignmentKeys[0];
-    if (!referenceKey) return null;
     return controller.targetEquivalent(
-      referenceKey,
+      selection,
       effectiveOptions.targetMode,
       effectiveOptions.targetValue,
     );
-  }, [controller, effectiveOptions, pointsModeAllowed, step3Unlocked]);
+  }, [controller, effectiveOptions, pointsModeAllowed, selection, step3Unlocked]);
 
   const hasBlockingTargetError = useMemo(() => {
     if (!effectiveOptions.targetEnabled) return false;
@@ -416,15 +376,12 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     (nextMode: TargetMode) => {
       if (nextMode === effectiveOptions.targetMode) return;
       if (nextMode === 'points' && !pointsModeAllowed) return;
-      const referenceKey = effectiveOptions.assignmentKeys[0];
-      const converted = referenceKey
-        ? controller.targetEquivalent(
-            referenceKey,
-            effectiveOptions.targetMode,
-            effectiveOptions.targetValue,
-            'full',
-          )
-        : null;
+      const converted = controller.targetEquivalent(
+        selection,
+        effectiveOptions.targetMode,
+        effectiveOptions.targetValue,
+        'full',
+      );
       setOptions((prev) => ({
         ...prev,
         targetMode: nextMode,
@@ -433,10 +390,10 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     },
     [
       controller,
-      effectiveOptions.assignmentKeys,
       effectiveOptions.targetMode,
       effectiveOptions.targetValue,
       pointsModeAllowed,
+      selection,
     ],
   );
 
@@ -457,7 +414,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   const handleStartOver = useCallback(() => {
     controller.startOver();
     setChoices(createDefaultChoices());
-    setOptions(createDefaultOptions());
+    setOptions(createDefaultReportOptions());
     setDownloadError(null);
     setCurrentStep(1);
     lastPreviewResultRef.current = '';
