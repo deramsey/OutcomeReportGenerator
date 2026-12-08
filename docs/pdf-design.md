@@ -8,12 +8,13 @@ IBM Plex Sans is bundled locally under its SIL Open Font License. Its technical,
 
 - 24 pt semibold assignment title, with natural wrapping for long titles.
 - 36 pt semibold success-rate figure as the primary result.
-- 10.5 pt body and table text, with semibold section labels and table headers.
+- 12 pt semibold result sentence, with 10.5 pt body and table text. "Not met" is semibold so the outcome remains distinct without relying on color.
+- 11.5 pt semibold target score beneath the success-rate figure; section labels and table headers are semibold.
 - 9.5 pt footer text.
 
 ## Page structure
 
-The first page begins with the report label, assignment title, and optional course/outcome metadata. A two-column summary pairs the prominent class success rate with the target score. A horizontal success-rate bar follows, with a separate target marker and written result so color is not the only signal. Counting rules precede the student-results table.
+The first page begins with the report label, assignment title, and optional course/outcome metadata. The summary stacks the target score beneath the prominent class success rate. A horizontal success-rate bar follows, labeled `0%` and `100%` at its ends and with the report's target rate above its marker. These labels are artifacts; the Figure alternate text describes the bar for assistive technology. The emphasized result sentence and counting rules precede the student-results table.
 
 The table uses alternating light rows, restrained rules, right-aligned score/percentage columns and matching right-aligned numeric headers, and explicit Student, Section (when present), Score, Percent, and Result columns. Column headings repeat on later pages. The footer carries generation date, source-file basenames in both modes, anonymization status, and page count. Long source lists are truncated to the content width, and path components are never printed.
 

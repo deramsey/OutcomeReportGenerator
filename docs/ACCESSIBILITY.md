@@ -25,3 +25,11 @@ Run the anonymization and preview consistency checks independently with `node sc
 - **Preview consistency (AC-12).** The controller's preview is checked against the fixture answers. Extracted PDF text must include its target score, success rate, counted fraction, comparison sentence, counting rules, and each student's displayed result. The three-section case also checks the visible browser preview and downloads its PDF through the UI button.
 
 The script reads CSVs only under `fixtures/` and removes its temporary PDF files after the audit. It exits with a nonzero status if a check fails.
+
+## Manual PDF screen-reader checks
+
+Before release, review a generated PDF with NVDA and Adobe Acrobat Reader on Windows, and with VoiceOver and a PDF reader on macOS:
+
+- Confirm the document title is the assignment name and the reading order begins with the report title, followed by the success-rate heading and value once.
+- Confirm the success-rate Figure is announced with its alternate text, and the target score and result sentence follow in a sensible order. The bar's `0%`, `100%`, and target labels should not be announced separately because they are artifacts.
+- Navigate the student table and confirm it is announced as a table; each row receives its Student and other applicable column headers (Section, Score, Percent, Result). Check that headers are announced again on later pages.
