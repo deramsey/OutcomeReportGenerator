@@ -173,7 +173,7 @@ describe('real report controller', () => {
     expect(controller.getState()).toMatchObject({ files: [{ fileName: 'gradebook.csv' }], parseErrors: [] });
   });
 
-  it('exposes score sources and disables unit conversion only for a mixed basis', async () => {
+  it('disables points mode for mixed items, a single category, and the total', async () => {
     const controller = createController();
     const defaults = createDefaultReportOptions();
     expect(defaults).toMatchObject({ anonymize: false, useTotal: false, targetEnabled: true, assignmentKeys: [] });
@@ -191,8 +191,12 @@ describe('real report controller', () => {
     const same = { ...defaults, assignmentKeys: ['3001', '3001'] };
     expect(controller.getTargetBasis(same)).toEqual({ pointsPossible: '10', percentOnly: false });
     expect(controller.targetEquivalent(same, 'percent', '70')).toBe('7');
+    const category = { ...defaults, assignmentKeys: ['category:Labs'] };
+    expect(controller.getTargetBasis(category)).toEqual({ pointsPossible: '100', percentOnly: true });
+    expect(controller.targetEquivalent(category, 'percent', '70')).toBeNull();
     const total = { ...mixed, useTotal: true, targetEnabled: false, targetValue: 'Invalid', targetRate: 'Invalid' };
-    expect(controller.getTargetBasis(total)).toEqual({ pointsPossible: '100', percentOnly: false });
+    expect(controller.getTargetBasis(total)).toEqual({ pointsPossible: '100', percentOnly: true });
+    expect(controller.targetEquivalent(total, 'percent', '70')).toBeNull();
     expect(controller.checkTarget(total)).toEqual([]);
     expect(controller.preview(total)).toMatchObject({
       scoreSource: 'total', overridesUsed: 2, targetMet: null, resultText: 'Class average: 79.1% (5 students)',

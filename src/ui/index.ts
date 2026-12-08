@@ -4,7 +4,11 @@ export { OutcomeReportApp, type OutcomeReportAppProps } from './components/Outco
 export { HeaderBar, type HeaderBarProps } from './components/HeaderBar';
 export { StepNav, type StepNavProps } from './components/StepNav';
 export { Step1Upload, type Step1UploadProps } from './components/Step1Upload';
-export { Step2Assignment, type Step2AssignmentProps } from './components/Step2Assignment';
+export {
+  Step2Assignment,
+  type SelectableItem,
+  type Step2AssignmentProps,
+} from './components/Step2Assignment';
 export { Step3Options, type Step3OptionsProps } from './components/Step3Options';
 export { Step4Preview, type Step4PreviewProps } from './components/Step4Preview';
 export { SuccessRateBar, type SuccessRateBarProps } from './components/SuccessRateBar';

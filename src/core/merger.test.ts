@@ -124,14 +124,18 @@ describe('mergeGradebooks', () => {
       }]);
   });
 
-  it('keeps isolated-file warnings until their only name match is accepted', () => {
+  it('recognizes pending name matches without warning that the files are unrelated', () => {
     const files = ['shell-1.csv', 'shell-2.csv'].map(file => parseFixture('two-shells-mismatched-ids', file));
     for (const file of files) {
       file.assignments = file.assignments.filter(({ name }) => name === 'Midterm Project');
     }
     const pending = mergeGradebooks(files, noChoices);
-    expect(pending.warnings.filter(({ code }) => code === 'files-look-like-different-courses')
-      .map(({ params }) => params.fileName)).toEqual(files.map(({ fileName }) => fileName));
+    expect(pending.proposals).toHaveLength(1);
+    expect(pending.warnings.some(({ code }) => code === 'files-look-like-different-courses')).toBe(false);
+    const unrelated = parseFixture('single-section', 'gradebook.csv');
+    const mixed = mergeGradebooks([...files, unrelated], noChoices);
+    expect(mixed.warnings.filter(({ code }) => code === 'files-look-like-different-courses')
+      .map(({ params }) => params.fileName)).toEqual([unrelated.fileName]);
 
     const confirmed = mergeGradebooks(files, { ...noChoices, confirmedMatches: [pending.proposals[0].id] });
     expect(confirmed.warnings.some(({ code }) => code === 'files-look-like-different-courses')).toBe(false);
