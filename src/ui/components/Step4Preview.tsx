@@ -166,7 +166,12 @@ export function Step4Preview({
 
             <p className="report-counting-rules">{report.countingRulesText}</p>
 
-            <div className="table-wrap">
+            <div
+              className="table-wrap"
+              tabIndex={0}
+              role="region"
+              aria-label={ui.preview.tableHeading}
+            >
               <table className="report-table">
                 <caption className="sr-only">{ui.aria.studentTableCaption}</caption>
                 <thead>

@@ -215,11 +215,7 @@ export function Step1Upload({
         )}
 
         {merged && merged.proposals.length > 0 && (
-          <div className="resolution-section" aria-labelledby="proposals-heading">
-            <h3 id="proposals-heading" className="resolution-section__title">
-              {ui.upload.warningsHeading}
-            </h3>
-
+          <div className="resolution-section" aria-label={ui.upload.warningsHeading}>
             <ul className="resolution-list">
               {merged.proposals.map((proposal) => {
                 const isConfirmed = choices.confirmedMatches.includes(proposal.id);
@@ -272,11 +268,7 @@ export function Step1Upload({
         )}
 
         {merged && merged.conflicts.length > 0 && (
-          <div className="resolution-section" aria-labelledby="conflicts-heading">
-            <h3 id="conflicts-heading" className="resolution-section__title">
-              {ui.upload.warningsHeading}
-            </h3>
-
+          <div className="resolution-section" aria-label={ui.upload.warningsHeading}>
             <ul className="resolution-list">
               {merged.conflicts.map((conflict) => {
                 const chosenValue = choices.pointsPossible[conflict.assignmentKey];
