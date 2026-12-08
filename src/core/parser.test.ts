@@ -76,6 +76,28 @@ describe('parseGradebook Canvas exports', () => {
     expect(gradebook.sections).toEqual([]);
     expect(gradebook.assignments).toMatchObject([expected.assignments[0]]);
   });
+
+  it('ignores a column whose Canvas ID has no assignment title', () => {
+    const csv = new TextDecoder().decode(fixtureBytes('single-section/gradebook.csv'));
+    const { data } = Papa.parse<string[]>(csv, { skipEmptyLines: true });
+    const id = expected.assignments[0].canvasId;
+    data[0][5] = `   (${id})`;
+    const bytes = new TextEncoder().encode(Papa.unparse(data)).buffer;
+    const gradebook = parseGradebook(fileName, bytes);
+    expect(gradebook.assignments.map(({ canvasId }) => canvasId)).toEqual(
+      expected.assignments.slice(1).map(({ canvasId }) => canvasId),
+    );
+  });
+
+  it('rejects an empty-ID row after student rows have begun', () => {
+    const csv = new TextDecoder().decode(fixtureBytes('single-section/gradebook.csv'));
+    const { data } = Papa.parse<string[]>(csv, { skipEmptyLines: true });
+    data.push(['Read Only']);
+    const bytes = new TextEncoder().encode(Papa.unparse(data)).buffer;
+    expect(() => parseGradebook(fileName, bytes)).toThrow(
+      expect.objectContaining({ code: 'not-a-gradebook', params: { fileName } }),
+    );
+  });
 });
 
 describe('parseGradebook input validation', () => {

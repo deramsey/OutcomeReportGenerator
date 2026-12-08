@@ -6,6 +6,7 @@ import { decimalLiteral } from './decimal-literal';
 import { maxGradebookBytes } from './parser-limits';
 
 const assignmentSuffix = /\s*\((\d+)\)$/u;
+const studentNamePattern = /^[^,]+,\s*\S/u;
 
 function fail(error: ParseFailure): never {
   throw error;
@@ -72,6 +73,8 @@ export const parseGradebook: ParseGradebook = (fileName, bytes) => {
     // Canvas summary and override headers have no trailing assignment ID.
     const match = assignmentSuffix.exec(header.trimEnd());
     if (!match) continue;
+    const name = header.slice(0, match.index).trim();
+    if (!name) continue;
     const canvasId = match[1];
     const points = pointsRow[index]?.trim() || null;
     if (assignmentKeys.has(canvasId) || (points !== null && !decimalLiteral.test(points))) {
@@ -83,7 +86,7 @@ export const parseGradebook: ParseGradebook = (fileName, bytes) => {
       assignment: {
         key: canvasId,
         canvasId,
-        name: header.slice(0, match.index).trim(),
+        name,
         pointsPossible: points,
         sourceColumns: [{ file: fileName, header }],
       },
@@ -96,16 +99,17 @@ export const parseGradebook: ParseGradebook = (fileName, bytes) => {
   const warnings: ParserWarning[] = [];
   const sections = new Set<string>();
   let excludedTestStudent = false;
+  let inMetadata = true;
   for (const row of rows) {
-    if (row === pointsRow) continue;
     const canvasId = row[idColumn]?.trim();
     const displayName = row[studentColumn]?.trim() ?? '';
+    if (inMetadata && !canvasId && !studentNamePattern.test(displayName)) continue;
+    inMetadata = false;
     if (displayName === 'Student, Test') {
       excludedTestStudent = true;
       continue;
     }
-    if (!canvasId) continue;
-    if (!displayName || row.length !== headers.length) {
+    if (!canvasId || !displayName || row.length !== headers.length) {
       fail({ code: 'not-a-gradebook', params: { fileName } });
     }
 

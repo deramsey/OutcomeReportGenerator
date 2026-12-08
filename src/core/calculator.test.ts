@@ -169,15 +169,17 @@ describe('calculateReport boundaries', () => {
 
   it.each(['-0.1', '100.1', 'NaN', '0x2a'])('rejects invalid success rate %s', targetRate => {
     expect(calculateReport(singleSection(), { ...essayOptions, targetRate }, today)).toMatchObject({
-      code: 'bad-target', params: { reason: 'invalid-target' },
+      code: 'bad-target', params: {},
     });
   });
 
-  it.each([null, '0'])('reports when assignment points possible are %s', pointsPossible => {
+  it.each([null, '0', '-5'])('reports when assignment points possible are %s in both modes', pointsPossible => {
     const cls = singleSection();
     cls.assignments[0].pointsPossible = pointsPossible;
-    expect(calculateReport(cls, essayOptions, today)).toEqual({
+    const expected = {
       code: 'no-points-possible', params: { assignment: 'Essay 1' },
-    });
+    };
+    expect(calculateReport(cls, essayOptions, today)).toEqual(expected);
+    expect(calculateReport(cls, { ...essayOptions, targetMode: 'percent' }, today)).toEqual(expected);
   });
 });

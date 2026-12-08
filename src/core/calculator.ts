@@ -86,7 +86,7 @@ export const calculateReport: CalculateReport = (cls, options, today): Report | 
   const targetValue = readDecimal(options.targetValue);
   const rate = readDecimal(options.targetRate);
   if (targetValue === null || rate === null || rate.lt(0) || rate.gt(100)) {
-    return { code: 'bad-target', params: { reason: 'invalid-target' } };
+    return { code: 'bad-target', params: {} };
   }
 
   const { countedScores, excused, blank, nonNumeric } = collectScores(cls, assignmentKey, blankPolicy);

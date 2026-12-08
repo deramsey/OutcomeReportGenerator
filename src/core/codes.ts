@@ -23,7 +23,7 @@ export type MergerWarning = AppWarning & (
 
 export type CalculationFailure = CalcError & (
   | { code: 'unknown-assignment'; params: { assignmentKey: string } }
-  | { code: 'bad-target'; params: { reason: 'invalid-target' } }
+  | { code: 'bad-target'; params: Record<string, never> }
   | { code: 'no-points-possible'; params: { assignment: string } }
   | { code: 'no-counted-students'; params: { nonNumeric: number } }
 );
