@@ -1,0 +1,164 @@
+{
+  "note": "Synthetic, one section, 6 students (+ Test Student, excluded). Items offered: HW 1 (3001, 10 pts), HW 2 (3002, 20 pts), category \"Labs\" (key category:Labs, Current Score column, basis 100), total (key total: Override Score if numeric else Current Score, basis 100). Unposted/Final columns exist but are NOT offered. Override Grade column is ignored.",
+  "parse": {
+    "assignmentsOffered": [
+      "HW 1",
+      "HW 2",
+      "Labs",
+      "Total"
+    ],
+    "keys": [
+      "3001",
+      "3002",
+      "category:Labs",
+      "total"
+    ],
+    "students": 6
+  },
+  "scenarios": [
+    {
+      "name": "average of HW 1 + HW 2, exclude blanks, target 70% (points differ so basis is 100), rate 70",
+      "options": {
+        "useTotal": false,
+        "assignmentKeys": [
+          "3001",
+          "3002"
+        ],
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "70",
+        "blankPolicy": "exclude"
+      },
+      "studentAverages": {
+        "Adler": "100",
+        "Brooks": "65",
+        "Cho": "75",
+        "Duarte": "90",
+        "Ellis": "80",
+        "Frost": "55"
+      },
+      "expected": {
+        "counted": 6,
+        "met": 4,
+        "excused": 0,
+        "blank": 0,
+        "successRate": "66.7",
+        "targetMet": false,
+        "mean": "77.5",
+        "median": "77.5",
+        "high": "100",
+        "low": "55",
+        "pointsBasis": "100",
+        "title": "Average of 2 items"
+      }
+    },
+    {
+      "name": "same, blankPolicy zero: Duarte HW 2 blank counts as 0% so average 45; Ellis EX HW 1 is skipped",
+      "options": {
+        "useTotal": false,
+        "assignmentKeys": [
+          "3001",
+          "3002"
+        ],
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "70",
+        "blankPolicy": "zero"
+      },
+      "studentAverages": {
+        "Adler": "100",
+        "Brooks": "65",
+        "Cho": "75",
+        "Duarte": "45",
+        "Ellis": "80",
+        "Frost": "55"
+      },
+      "expected": {
+        "counted": 6,
+        "met": 3,
+        "successRate": "50.0",
+        "targetMet": false,
+        "mean": "70",
+        "median": "70",
+        "high": "100",
+        "low": "45"
+      }
+    },
+    {
+      "name": "category Labs (Current Score), target 70, rate 60",
+      "options": {
+        "useTotal": false,
+        "assignmentKeys": [
+          "category:Labs"
+        ],
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "60",
+        "blankPolicy": "exclude"
+      },
+      "expected": {
+        "counted": 5,
+        "met": 3,
+        "blank": 1,
+        "successRate": "60.0",
+        "targetMet": true,
+        "mean": "72",
+        "median": "70",
+        "high": "100",
+        "low": "50",
+        "title": "Labs"
+      }
+    },
+    {
+      "name": "total grade with override, target 70 (70 meets), rate 70",
+      "options": {
+        "useTotal": true,
+        "assignmentKeys": [],
+        "targetMode": "percent",
+        "targetValue": "70",
+        "targetRate": "70",
+        "blankPolicy": "exclude"
+      },
+      "studentUsed": {
+        "Adler": "95 (override)",
+        "Brooks": "72.5",
+        "Cho": "68",
+        "Duarte": "90",
+        "Ellis": "blank",
+        "Frost": "70 (override)"
+      },
+      "expected": {
+        "counted": 5,
+        "met": 4,
+        "blank": 1,
+        "successRate": "80.0",
+        "targetMet": true,
+        "overridesUsed": 2,
+        "mean": "79.1",
+        "median": "72.5",
+        "high": "95",
+        "low": "68",
+        "title": "Course total grade",
+        "scoreSource": "total"
+      }
+    },
+    {
+      "name": "target off, total grade: no success rate, class stats only",
+      "options": {
+        "useTotal": true,
+        "assignmentKeys": [],
+        "targetEnabled": false,
+        "blankPolicy": "exclude"
+      },
+      "expected": {
+        "counted": 5,
+        "targetMet": null,
+        "everyRowMetNull": true,
+        "mean": "79.1",
+        "median": "72.5",
+        "high": "95",
+        "low": "68"
+      }
+    }
+  ]
+}

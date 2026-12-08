@@ -1,0 +1,9 @@
+Student,ID,SIS User ID,SIS Login ID,Section,HW 1 (3001),HW 2 (3002),Labs Current Score,Labs Unposted Current Score,Labs Final Score,Labs Unposted Final Score,Current Score,Unposted Current Score,Final Score,Unposted Final Score,Override Score,Current Grade,Unposted Current Grade,Final Grade,Unposted Final Grade,Override Grade
+    Points Possible,,,,,10,20,(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only),(read only)
+"Student, Test",9999,S0009999,login9999,SYN-G,,,,,,,,,,,,,,,,,
+"Adler, Ruth",3101,S0003101,login3101,SYN-G,10,20,100,100,100,100,80,80,80,80,95,,,,,
+"Brooks, Theo",3102,S0003102,login3102,SYN-G,8,10,50,50,50,50,72.5,72.5,72.5,72.5,,,,,,
+"Cho, Min",3103,S0003103,login3103,SYN-G,6,18,80,80,80,80,68,68,68,68,,,,,,
+"Duarte, Leo",3104,S0003104,login3104,SYN-G,9,,60,60,60,60,90,90,90,90,,,,,,
+"Ellis, Nia",3105,S0003105,login3105,SYN-G,EX,16,,,,,,,,,,,,,,
+"Frost, Sam",3106,S0003106,login3106,SYN-G,5,12,70,70,70,70,60,60,60,60,70,,,,,

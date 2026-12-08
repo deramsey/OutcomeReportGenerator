@@ -185,3 +185,45 @@ const notMet = mkReport({ anonymize: true, sections: false });
 Object.assign(notMet, { title: 'Quiz 3: Selectors, Specificity, and the Cascade (a deliberately long assignment title to test wrapping in the PDF header)', met: 20, counted: 37, successRateDisplay: '54.1', successRateText: '54.1% (20 of 37 students)', targetMet: false, resultText: 'Target not met: 54.1% vs target 70% (-15.9 points)', headerFields: {} });
 json('report-sample-not-met.json', notMet);
 console.log('fixtures written');
+
+// ---------- G. categories, total, override, averaging (single section) ----------
+{
+  const head = ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'HW 1 (3001)', 'HW 2 (3002)',
+    'Labs Current Score', 'Labs Unposted Current Score', 'Labs Final Score', 'Labs Unposted Final Score',
+    'Current Score', 'Unposted Current Score', 'Final Score', 'Unposted Final Score',
+    'Override Score', 'Current Grade', 'Unposted Current Grade', 'Final Grade', 'Unposted Final Grade', 'Override Grade'];
+  const pts = ['    Points Possible', '', '', '', '', '10', '20', ...Array(14).fill('(read only)')];
+  // name, id, hw1, hw2, labsCurrent, totalCurrent, override
+  const S = [
+    ['Adler, Ruth', '3101', '10', '20', '100', '80', '95'],
+    ['Brooks, Theo', '3102', '8', '10', '50', '72.5', ''],
+    ['Cho, Min', '3103', '6', '18', '80', '68', ''],
+    ['Duarte, Leo', '3104', '9', '', '60', '90', ''],
+    ['Ellis, Nia', '3105', 'EX', '16', '', '', ''],
+    ['Frost, Sam', '3106', '5', '12', '70', '60', '70'],
+  ];
+  const rows = [head, pts, ['Student, Test', '9999', 'S0009999', 'login9999', 'SYN-G', '', '', ...Array(15).fill('')]];
+  for (const [n, id, a, b, labs, cur, ov] of S) {
+    rows.push([n, id, 'S' + id.padStart(7, '0'), 'login' + id, 'SYN-G', a, b, labs, labs, labs, labs, cur, cur, cur, cur, ov, '', '', '', '', '']);
+  }
+  write('categories-total/gradebook.csv', rows.map(line).join('\r\n') + '\r\n');
+  json('categories-total/expected.json', {
+    note: 'Synthetic, one section, 6 students (+ Test Student, excluded). Items offered: HW 1 (3001, 10 pts), HW 2 (3002, 20 pts), category "Labs" (key category:Labs, Current Score column, basis 100), total (key total: Override Score if numeric else Current Score, basis 100). Unposted/Final columns exist but are NOT offered. Override Grade column is ignored.',
+    parse: { assignmentsOffered: ['HW 1', 'HW 2', 'Labs', 'Total'], keys: ['3001', '3002', 'category:Labs', 'total'], students: 6 },
+    scenarios: [
+      { name: 'average of HW 1 + HW 2, exclude blanks, target 70% (points differ so basis is 100), rate 70', options: { useTotal: false, assignmentKeys: ['3001', '3002'], targetMode: 'percent', targetValue: '70', targetRate: '70', blankPolicy: 'exclude' },
+        studentAverages: { 'Adler': '100', 'Brooks': '65', 'Cho': '75', 'Duarte': '90', 'Ellis': '80', 'Frost': '55' },
+        expected: { counted: 6, met: 4, excused: 0, blank: 0, successRate: '66.7', targetMet: false, mean: '77.5', median: '77.5', high: '100', low: '55', pointsBasis: '100', title: 'Average of 2 items' } },
+      { name: 'same, blankPolicy zero: Duarte HW 2 blank counts as 0% so average 45; Ellis EX HW 1 is skipped', options: { useTotal: false, assignmentKeys: ['3001', '3002'], targetMode: 'percent', targetValue: '70', targetRate: '70', blankPolicy: 'zero' },
+        studentAverages: { 'Adler': '100', 'Brooks': '65', 'Cho': '75', 'Duarte': '45', 'Ellis': '80', 'Frost': '55' },
+        expected: { counted: 6, met: 3, successRate: '50.0', targetMet: false, mean: '70', median: '70', high: '100', low: '45' } },
+      { name: 'category Labs (Current Score), target 70, rate 60', options: { useTotal: false, assignmentKeys: ['category:Labs'], targetMode: 'percent', targetValue: '70', targetRate: '60', blankPolicy: 'exclude' },
+        expected: { counted: 5, met: 3, blank: 1, successRate: '60.0', targetMet: true, mean: '72', median: '70', high: '100', low: '50', title: 'Labs' } },
+      { name: 'total grade with override, target 70 (70 meets), rate 70', options: { useTotal: true, assignmentKeys: [], targetMode: 'percent', targetValue: '70', targetRate: '70', blankPolicy: 'exclude' },
+        studentUsed: { 'Adler': '95 (override)', 'Brooks': '72.5', 'Cho': '68', 'Duarte': '90', 'Ellis': 'blank', 'Frost': '70 (override)' },
+        expected: { counted: 5, met: 4, blank: 1, successRate: '80.0', targetMet: true, overridesUsed: 2, mean: '79.1', median: '72.5', high: '95', low: '68', title: 'Course total grade', scoreSource: 'total' } },
+      { name: 'target off, total grade: no success rate, class stats only', options: { useTotal: true, assignmentKeys: [], targetEnabled: false, blankPolicy: 'exclude' },
+        expected: { counted: 5, targetMet: null, everyRowMetNull: true, mean: '79.1', median: '72.5', high: '95', low: '68' } },
+    ],
+  });
+}

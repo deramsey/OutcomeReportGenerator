@@ -12,9 +12,18 @@ export interface Student {
   sourceFile: string; // file name the student came from
 }
 
+// 'assignment' = a real Canvas assignment column "Name (id)".
+// 'category' = an assignment-group column "<Group> Current Score" (percent 0-100, pointsPossible "100"), key "category:<Group>".
+// 'total' = the course total, key "total". Per student the parser uses "Override Score" when it is a number,
+//   otherwise "Current Score". It is a percent, pointsPossible "100". Score.rawText for it is the value used.
+//   Score.usedOverride (below) says which one was used.
+// Categories and the total match across files by their names (no ID), with no user confirmation needed.
+export type AssignmentKind = 'assignment' | 'category' | 'total';
+
 export interface Assignment {
   key: string; // stable id: the Canvas ID, or a generated key for name-matched merges
-  canvasId: string;
+  kind: AssignmentKind;
+  canvasId: string; // '' for category and total
   name: string; // header text before the trailing " (id)", trimmed
   pointsPossible: string | null; // decimal string; null if Points Possible cell is blank
   sourceColumns: { file: string; header: string }[];
@@ -26,6 +35,7 @@ export interface Score {
   rawText: string;
   status: ScoreStatus;
   value: string | null; // decimal string when status === 'scored', else null
+  usedOverride?: boolean; // total only: true when this value came from Override Score
 }
 
 export type Severity = 'info' | 'warning' | 'blocking';
@@ -96,11 +106,15 @@ export interface HeaderFields {
 }
 
 export interface ReportOptions {
-  assignmentKey: string;
+  // Score source. useTotal true: ignore assignmentKeys and report the course total (override score if present).
+  // useTotal false: assignmentKeys has 1+ keys of any kind (assignment or category). 2+ keys = per-student average.
+  useTotal: boolean; // default false
+  assignmentKeys: string[];
+  targetEnabled: boolean; // default true. false = no target score, no success rate, no met/not-met; just scores + class stats
   targetMode: TargetMode;
-  targetValue: string; // decimal string, in the unit given by targetMode
-  targetRate: string; // decimal string 0-100, default "70"
-  anonymize: boolean; // default true
+  targetValue: string; // decimal string, in the unit given by targetMode (ignored when targetEnabled is false)
+  targetRate: string; // decimal string 0-100, default "70" (ignored when targetEnabled is false)
+  anonymize: boolean; // default FALSE: names are shown unless the user turns anonymize on
   blankPolicy: BlankPolicy; // default 'exclude'
   headerFields: HeaderFields;
 }
@@ -110,14 +124,37 @@ export interface ReportRow {
   section: string | null;
   score: string; // display string
   percent: string; // display string, one decimal, e.g. "73.3%"
-  met: boolean;
+  met: boolean | null; // null when the target is off
+  usedOverride?: boolean; // total only
 }
 
 // Everything the preview and the PDF show. Both render from this object ONLY, so they cannot disagree.
+//
+// AVERAGING RULES (2+ selected items): each student's score is the mean of that student's PERCENTS
+// (score / pointsPossible) over the selected items they have usable scores for. Excused and non-numeric items are
+// skipped. A blank item is skipped under blankPolicy 'exclude' and counts as 0% under 'zero'. A student with no usable
+// item is not counted (and is tallied as blank/excused/nonNumeric, in that priority). Basis: if every selected item has
+// the same points possible, scores are in those points; otherwise the basis is 100 (percent) and targetMode 'points'
+// is treated as 'percent' of 100. Compare against the target without rounding (compare sum >= target * n; do not divide first).
+// A category or total item has basis 100 already.
+export interface ReportComponent {
+  name: string;
+  kind: AssignmentKind;
+  pointsPossible: string;
+}
+
 export interface Report {
-  title: string; // assignment name exactly as in Canvas, no trailing ID
+  title: string; // 1 item: its name exactly as in Canvas, no trailing ID. 2+ items: "Average of <n> items". total: "Course total grade"
+  scoreSource: 'single' | 'average' | 'total';
+  components: ReportComponent[]; // the selected items; [] never; total = one entry of kind 'total'
+  overridesUsed: number; // total only: counted students whose Override Score was used; else 0
+  pointsBasis: string; // the points the scores are out of (equals pointsPossible)
+  targetEnabled: boolean;
+  classStats: { mean: string; median: string; high: string; low: string }; // display strings in score units, one decimal; always present
   headerFields: HeaderFields;
   pointsPossible: string;
+  // When targetEnabled is false: targetScorePoints, targetScorePercent, targetScoreText, successRateText, successRateDisplay
+  // and targetRate are '' , met is 0, and every row.met is null. The UI and PDF omit those parts and the success-rate bar.
   targetScorePoints: string;
   targetScorePercent: string; // display, e.g. "70"
   targetScoreText: string; // "Target score: 21 of 30 points (70%)"
@@ -129,8 +166,8 @@ export interface Report {
   successRateDisplay: string; // one decimal, e.g. "78.4"
   successRateText: string; // "78.4% (29 of 37 students)"
   targetRate: string;
-  targetMet: boolean; // decided on the UNROUNDED rate
-  resultText: string; // "Target met: 78.4% vs target 70% (+8.4 points)"
+  targetMet: boolean | null; // decided on the UNROUNDED rate; null when targetEnabled is false
+  resultText: string; // "Target met: 78.4% vs target 70% (+8.4 points)". Target off: "Class average: 78.4% (n students)"
   countingRulesText: string;
   showSection: boolean;
   anonymized: boolean;
