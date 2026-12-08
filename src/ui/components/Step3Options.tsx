@@ -1,5 +1,4 @@
 import { type RefObject, useId, useState } from 'react';
-import type { AssignmentOption } from '../../app/controller';
 import { message, ui } from '../../shared/messages';
 import type {
   AppWarning,
@@ -8,11 +7,15 @@ import type {
   ReportOptions,
   TargetMode,
 } from '../../shared/types';
-import { AlertTriangleIcon, ChevronDownIcon } from '../icons';
+import { AlertTriangleIcon, ChevronDownIcon, InfoIcon } from '../icons';
 import { isValidDecimalString } from '../utils/decimalCompare';
 
 export interface Step3OptionsProps {
-  assignment: AssignmentOption;
+  selectedSummaryTitle: string;
+  selectedSummaryDetail?: string;
+  pointsBasis: string | null;
+  pointsModeAllowed: boolean;
+  pointsDisabledReason: string | null;
   options: ReportOptions;
   targetEquivalent: string | null;
   targetWarnings: AppWarning[];
@@ -23,7 +26,11 @@ export interface Step3OptionsProps {
 }
 
 export function Step3Options({
-  assignment,
+  selectedSummaryTitle,
+  selectedSummaryDetail,
+  pointsBasis,
+  pointsModeAllowed,
+  pointsDisabledReason,
   options,
   targetEquivalent,
   targetWarnings,
@@ -34,6 +41,8 @@ export function Step3Options({
 }: Step3OptionsProps) {
   const [headerFieldsOpen, setHeaderFieldsOpen] = useState(false);
 
+  const targetEnabledLabelId = useId();
+  const targetEnabledDescId = useId();
   const targetScoreId = useId();
   const targetScoreErrorId = useId();
   const targetScoreHelpId = useId();
@@ -45,12 +54,17 @@ export function Step3Options({
   const headerPanelId = useId();
 
   const targetTrimmed = options.targetValue.trim();
-  const showTargetError = targetTrimmed.length === 0 || !isValidDecimalString(targetTrimmed);
+  const showTargetError =
+    options.targetEnabled && (targetTrimmed.length === 0 || !isValidDecimalString(targetTrimmed));
 
-  const scoreWarnings = targetWarnings.filter(
-    (w) => w.code === 'target-below-zero' || w.code === 'target-above-possible',
-  );
-  const rateWarning = targetWarnings.find((w) => w.code === 'rate-out-of-range');
+  const scoreWarnings = options.targetEnabled
+    ? targetWarnings.filter(
+        (w) => w.code === 'target-below-zero' || w.code === 'target-above-possible',
+      )
+    : [];
+  const rateWarning = options.targetEnabled
+    ? targetWarnings.find((w) => w.code === 'rate-out-of-range')
+    : undefined;
   const showRateError = rateWarning !== undefined;
 
   const filledHeaderCount = Object.values(options.headerFields).filter(
@@ -58,7 +72,7 @@ export function Step3Options({
   ).length;
 
   let equivalentText: string | null = null;
-  if (targetEquivalent !== null) {
+  if (options.targetEnabled && targetEquivalent !== null && pointsModeAllowed) {
     equivalentText =
       options.targetMode === 'points'
         ? ui.targets.equivalentPercent(targetEquivalent)
@@ -91,8 +105,13 @@ export function Step3Options({
         <div className="form-stack">
           <div className="selected-assignment-bar">
             <div style={{ minWidth: 0 }}>
-              <p className="selected-assignment-bar__label">{ui.assignment.columns.name}</p>
-              <p className="selected-assignment-bar__name">{assignment.name}</p>
+              <p className="selected-assignment-bar__label">{ui.targets.reportOnLabel}</p>
+              <p className="selected-assignment-bar__name">{selectedSummaryTitle}</p>
+              {selectedSummaryDetail && (
+                <p className="field__help" style={{ marginTop: '2px' }}>
+                  {selectedSummaryDetail}
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -103,150 +122,199 @@ export function Step3Options({
             </button>
           </div>
 
-          {/* Target score + points/percent toggle */}
-          <div className="field">
-            <label htmlFor={targetScoreId} className="field__label">
-              {ui.targets.targetScore}
-            </label>
-
-            <div className="target-score-row">
-              <div className="input-with-suffix">
-                <input
-                  id={targetScoreId}
-                  type="text"
-                  inputMode="decimal"
-                  className={
-                    showTargetError
-                      ? 'text-input text-input--numeric text-input--with-suffix text-input--invalid'
-                      : 'text-input text-input--numeric text-input--with-suffix'
-                  }
-                  value={options.targetValue}
-                  onChange={(e) => updateField('targetValue', e.target.value)}
-                  aria-invalid={showTargetError || undefined}
-                  aria-describedby={
-                    showTargetError
-                      ? `${targetScoreErrorId} ${targetScoreHelpId}`
-                      : targetScoreHelpId
-                  }
-                />
-                <span className="input-suffix" aria-hidden="true">
-                  {options.targetMode === 'points'
-                    ? assignment.pointsPossible
-                      ? `/ ${assignment.pointsPossible}`
-                      : ui.aria.pointsShort
-                    : ui.aria.percentShort}
-                </span>
-              </div>
-
-              <div className="segmented" role="group" aria-label={ui.aria.targetScoreUnitGroup}>
-                <button
-                  type="button"
-                  className={
-                    options.targetMode === 'points'
-                      ? 'segmented__btn segmented__btn--active'
-                      : 'segmented__btn'
-                  }
-                  aria-pressed={options.targetMode === 'points'}
-                  onClick={() => onChangeTargetMode('points')}
-                >
-                  {ui.targets.unitPoints}
-                </button>
-                <button
-                  type="button"
-                  className={
-                    options.targetMode === 'percent'
-                      ? 'segmented__btn segmented__btn--active'
-                      : 'segmented__btn'
-                  }
-                  aria-pressed={options.targetMode === 'percent'}
-                  disabled={assignment.pointsPossible === null}
-                  onClick={() => onChangeTargetMode('percent')}
-                >
-                  {ui.targets.unitPercent}
-                </button>
-              </div>
-            </div>
-
-            {equivalentText && <p className="field__equivalent">{equivalentText}</p>}
-
-            <p id={targetScoreHelpId} className="field__help">
-              {ui.targets.targetScoreHelp}
-            </p>
-
-            {showTargetError && (
-              <p id={targetScoreErrorId} className="field__error" role="alert">
-                {message('bad-target')}
-              </p>
-            )}
-
-            {scoreWarnings.map((warning) => (
-              <div key={warning.code} className="alert alert--warning" role="status">
-                <AlertTriangleIcon className="alert__icon" size={16} />
-                <p className="alert__body">{message(warning.code, warning.params)}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Target class success rate */}
-          <div className="field">
-            <label htmlFor={targetRateId} className="field__label">
-              {ui.targets.targetRate}
-            </label>
-            <div className="input-with-suffix">
-              <input
-                id={targetRateId}
-                type="text"
-                inputMode="decimal"
-                className={
-                  showRateError
-                    ? 'text-input text-input--numeric text-input--short-suffix text-input--invalid'
-                    : 'text-input text-input--numeric text-input--short-suffix'
-                }
-                value={options.targetRate}
-                onChange={(e) => updateField('targetRate', e.target.value)}
-                aria-invalid={showRateError || undefined}
-                aria-describedby={
-                  showRateError ? `${targetRateErrorId} ${targetRateHelpId}` : targetRateHelpId
-                }
-              />
-              <span className="input-suffix" aria-hidden="true">
-                {ui.aria.percentShort}
-              </span>
-            </div>
-            <p id={targetRateHelpId} className="field__help">
-              {ui.targets.targetRateHelp}
-            </p>
-            {rateWarning && (
-              <p id={targetRateErrorId} className="field__error" role="alert">
-                {message(rateWarning.code, rateWarning.params)}
-              </p>
-            )}
-          </div>
-
-          {/* Anonymize toggle (ON by default) */}
+          {/* Use a target score switch (ON by default) */}
           <div className="switch-row">
             <div className="switch-row__text">
-              <span id={anonymizeLabelId} className="switch-row__label">
-                {ui.targets.anonymize}
+              <span id={targetEnabledLabelId} className="switch-row__label">
+                {ui.targets.targetEnabledLabel}
               </span>
-              <p id={anonymizeDescId} className="switch-row__desc">
-                {ui.targets.anonymizeHelp}
+              <p id={targetEnabledDescId} className="switch-row__desc">
+                {ui.targets.targetEnabledHelp}
               </p>
             </div>
             <button
               type="button"
               role="switch"
-              aria-checked={options.anonymize}
-              aria-labelledby={anonymizeLabelId}
-              aria-describedby={anonymizeDescId}
+              aria-checked={options.targetEnabled}
+              aria-labelledby={targetEnabledLabelId}
+              aria-describedby={targetEnabledDescId}
               className="switch-btn"
-              onClick={() => updateField('anonymize', !options.anonymize)}
+              onClick={() => updateField('targetEnabled', !options.targetEnabled)}
             >
               <span className="switch-btn__text" aria-hidden="true">
-                {options.anonymize ? ui.aria.switchOn : ui.aria.switchOff}
+                {options.targetEnabled ? ui.aria.switchOn : ui.aria.switchOff}
               </span>
               <span className="switch-btn__thumb" aria-hidden="true" />
             </button>
+          </div>
+
+          {!options.targetEnabled ? (
+            <div className="alert alert--info" role="status">
+              <InfoIcon className="alert__icon" size={18} />
+              <p className="alert__body">{ui.targets.targetOffNotice}</p>
+            </div>
+          ) : (
+            <>
+              {/* Target score + points/percent toggle */}
+              <div className="field">
+                <label htmlFor={targetScoreId} className="field__label">
+                  {ui.targets.targetScore}
+                </label>
+
+                <div className="target-score-row">
+                  <div className="input-with-suffix">
+                    <input
+                      id={targetScoreId}
+                      type="text"
+                      inputMode="decimal"
+                      className={
+                        showTargetError
+                          ? 'text-input text-input--numeric text-input--with-suffix text-input--invalid'
+                          : 'text-input text-input--numeric text-input--with-suffix'
+                      }
+                      value={options.targetValue}
+                      onChange={(e) => updateField('targetValue', e.target.value)}
+                      aria-invalid={showTargetError || undefined}
+                      aria-describedby={
+                        showTargetError
+                          ? `${targetScoreErrorId} ${targetScoreHelpId}`
+                          : targetScoreHelpId
+                      }
+                    />
+                    <span className="input-suffix" aria-hidden="true">
+                      {options.targetMode === 'points' && pointsModeAllowed
+                        ? pointsBasis
+                          ? `/ ${pointsBasis}`
+                          : ui.aria.pointsShort
+                        : ui.aria.percentShort}
+                    </span>
+                  </div>
+
+                  <div className="segmented" role="group" aria-label={ui.aria.targetScoreUnitGroup}>
+                    <button
+                      type="button"
+                      className={
+                        options.targetMode === 'points' && pointsModeAllowed
+                          ? 'segmented__btn segmented__btn--active'
+                          : 'segmented__btn'
+                      }
+                      aria-pressed={options.targetMode === 'points' && pointsModeAllowed}
+                      disabled={!pointsModeAllowed}
+                      onClick={() => onChangeTargetMode('points')}
+                    >
+                      {ui.targets.unitPoints}
+                    </button>
+                    <button
+                      type="button"
+                      className={
+                        options.targetMode === 'percent' || !pointsModeAllowed
+                          ? 'segmented__btn segmented__btn--active'
+                          : 'segmented__btn'
+                      }
+                      aria-pressed={options.targetMode === 'percent' || !pointsModeAllowed}
+                      disabled={pointsBasis === null && pointsModeAllowed}
+                      onClick={() => onChangeTargetMode('percent')}
+                    >
+                      {ui.targets.unitPercent}
+                    </button>
+                  </div>
+                </div>
+
+                {!pointsModeAllowed && pointsDisabledReason && (
+                  <p className="field__help">{pointsDisabledReason}</p>
+                )}
+
+                {equivalentText && <p className="field__equivalent">{equivalentText}</p>}
+
+                <p id={targetScoreHelpId} className="field__help">
+                  {ui.targets.targetScoreHelp}
+                </p>
+
+                {showTargetError && (
+                  <p id={targetScoreErrorId} className="field__error" role="alert">
+                    {message('bad-target')}
+                  </p>
+                )}
+
+                {scoreWarnings.map((warning) => (
+                  <div key={warning.code} className="alert alert--warning" role="status">
+                    <AlertTriangleIcon className="alert__icon" size={16} />
+                    <p className="alert__body">{message(warning.code, warning.params)}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Target class success rate */}
+              <div className="field">
+                <label htmlFor={targetRateId} className="field__label">
+                  {ui.targets.targetRate}
+                </label>
+                <div className="input-with-suffix">
+                  <input
+                    id={targetRateId}
+                    type="text"
+                    inputMode="decimal"
+                    className={
+                      showRateError
+                        ? 'text-input text-input--numeric text-input--short-suffix text-input--invalid'
+                        : 'text-input text-input--numeric text-input--short-suffix'
+                    }
+                    value={options.targetRate}
+                    onChange={(e) => updateField('targetRate', e.target.value)}
+                    aria-invalid={showRateError || undefined}
+                    aria-describedby={
+                      showRateError ? `${targetRateErrorId} ${targetRateHelpId}` : targetRateHelpId
+                    }
+                  />
+                  <span className="input-suffix" aria-hidden="true">
+                    {ui.aria.percentShort}
+                  </span>
+                </div>
+                <p id={targetRateHelpId} className="field__help">
+                  {ui.targets.targetRateHelp}
+                </p>
+                {rateWarning && (
+                  <p id={targetRateErrorId} className="field__error" role="alert">
+                    {message(rateWarning.code, rateWarning.params)}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Anonymize toggle (OFF by default in Round 2 — student names shown by default) */}
+          <div className="field">
+            <div className="switch-row">
+              <div className="switch-row__text">
+                <span id={anonymizeLabelId} className="switch-row__label">
+                  {ui.targets.anonymize}
+                </span>
+                <p id={anonymizeDescId} className="switch-row__desc">
+                  {ui.targets.anonymizeV2Help}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={options.anonymize}
+                aria-labelledby={anonymizeLabelId}
+                aria-describedby={anonymizeDescId}
+                className="switch-btn"
+                onClick={() => updateField('anonymize', !options.anonymize)}
+              >
+                <span className="switch-btn__text" aria-hidden="true">
+                  {options.anonymize ? ui.aria.switchOn : ui.aria.switchOff}
+                </span>
+                <span className="switch-btn__thumb" aria-hidden="true" />
+              </button>
+            </div>
+
+            {!options.anonymize && (
+              <div className="alert alert--info" role="status">
+                <InfoIcon className="alert__icon" size={16} />
+                <p className="alert__body">{ui.targets.namedPdfNotice}</p>
+              </div>
+            )}
           </div>
 
           {/* Blank-score policy */}

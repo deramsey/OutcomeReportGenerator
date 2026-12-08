@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const FIXTURES = path.resolve(process.cwd(), 'fixtures');
 
+const CATEGORIES_TOTAL = path.join(FIXTURES, 'categories-total/gradebook.csv');
+
 const THREE_SECTIONS = [
   path.join(FIXTURES, 'three-sections-matching-ids/section-A.csv'),
   path.join(FIXTURES, 'three-sections-matching-ids/section-B.csv'),
@@ -40,7 +42,106 @@ async function expectNoWcagAAViolations(page: Page, browserName?: string) {
   expect(results.violations).toEqual([]);
 }
 
-test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () => {
+test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA (v2)', () => {
+  test('supports multi-select average, categories, course total with overrides, target-off class stats, and default student names with categories-total fixture', async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto('/');
+
+    // Upload categories-total fixture
+    await page.locator('input[type="file"]').setInputFiles(CATEGORIES_TOTAL);
+    await expect(page.getByText('gradebook.csv', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Next: Choose assignment/i }).click();
+    await expect(page.locator('#step-2-heading')).toBeFocused();
+
+    // Assignments and Grading categories appear in labelled groups
+    await expect(page.getByRole('heading', { name: 'Assignments', level: 3 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Grading categories', level: 3 }),
+    ).toBeVisible();
+    await expectNoWcagAAViolations(page, browserName);
+
+    // Scenario 1: Multi-select HW 1 (10 pts) + HW 2 (20 pts) -> Average of 2 items, 66.7%, 4 of 6, not met
+    await page.getByRole('checkbox', { name: /HW 1/i }).check();
+    await page.getByRole('checkbox', { name: /HW 2/i }).check();
+    await expect(page.getByText('2 items selected')).toBeVisible();
+    await expect(page.getByText(/Average of 2 items/)).toBeVisible();
+    await expectNoWcagAAViolations(page, browserName);
+
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
+    await expect(page.locator('#step-3-heading')).toBeFocused();
+
+    // Defaults: Use a target score ON, Anonymize OFF (names shown by default + gentle notice)
+    const targetSwitch = page.getByRole('switch', { name: /Use a target score/i });
+    const anonymizeSwitch = page.getByRole('switch', { name: /Replace student names/i });
+    await expect(targetSwitch).toHaveAttribute('aria-checked', 'true');
+    await expect(anonymizeSwitch).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(/Student names will appear in the PDF/i)).toBeVisible();
+
+    // Mixed points basis (10 vs 20) disables Points mode with explanation
+    await expect(page.getByRole('button', { name: 'Points', exact: true })).toBeDisabled();
+    await expect(page.getByText(/different points possible/i)).toBeVisible();
+
+    // Exact hand-computed Scenario 1 answers
+    await expect(page.locator('.report-card__title')).toHaveText('Average of 2 items');
+    await expect(page.locator('.how-calculated')).toContainText('HW 1, HW 2');
+    await expect(page.locator('.report-hero__percent')).toHaveText('66.7%');
+    await expect(page.locator('.report-hero__fraction')).toContainText('4 of 6');
+    await expect(page.getByText('Target not met', { exact: true })).toBeVisible();
+    await expect(page.locator('.report-table')).toContainText('Adler');
+    await expectNoWcagAAViolations(page, browserName);
+
+    // Scenario 2: Switch blanks to 0 -> 50.0% (3 of 6)
+    await page.getByRole('radio', { name: /Count blank scores as 0/i }).check();
+    await expect(page.locator('.report-hero__percent')).toHaveText('50.0%');
+    await expect(page.locator('.report-hero__fraction')).toContainText('3 of 6');
+    await page.getByRole('radio', { name: /Leave blank scores out/i }).check();
+
+    // Scenario 3: Category Labs -> 60.0% (3 of 5), target 70, rate 60 -> Target met
+    await page.getByRole('button', { name: /Step 2 of 4/i }).click();
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await expect(page.getByText('0 items selected')).toBeVisible();
+    await page.getByRole('checkbox', { name: /Labs/i }).check();
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
+    await page.getByLabel('Target success rate (%)').fill('60');
+
+    await expect(page.locator('.report-card__title')).toHaveText('Labs');
+    await expect(page.locator('.report-hero__percent')).toHaveText('60.0%');
+    await expect(page.locator('.report-hero__fraction')).toContainText('3 of 5');
+    await expect(page.getByText('Target met', { exact: true })).toBeVisible();
+    await expectNoWcagAAViolations(page, browserName);
+
+    // Scenario 4: Course total grade with overrides -> 80.0% (4 of 5), overrides 2, Target met
+    await page.getByRole('button', { name: /Step 2 of 4/i }).click();
+    await page.getByRole('button', { name: 'Use the course total grade' }).click();
+    await expect(page.getByRole('checkbox', { name: /HW 1/i })).toHaveCount(0);
+    await expectNoWcagAAViolations(page, browserName);
+
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
+    await page.getByLabel('Target success rate (%)').fill('70');
+
+    await expect(page.locator('.report-card__title')).toHaveText('Course total grade');
+    await expect(page.locator('.how-calculated')).toContainText('2 students use an Override Score');
+    await expect(page.locator('.report-hero__percent')).toHaveText('80.0%');
+    await expect(page.locator('.report-hero__fraction')).toContainText('4 of 5');
+    await expect(page.getByText('Target met', { exact: true })).toBeVisible();
+    await expect(page.locator('.override-chip')).toHaveCount(2);
+    await expectNoWcagAAViolations(page, browserName);
+
+    // Scenario 5: Target OFF -> hides target controls & bar, shows class stats only, no Result column
+    await targetSwitch.click();
+    await expect(targetSwitch).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(/Target score is off/i)).toBeVisible();
+    await expect(page.locator('.rate-bar')).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Result' })).toHaveCount(0);
+    await expect(page.locator('.stats-grid')).toContainText('79.1');
+    await expect(page.locator('.stats-grid')).toContainText('72.5');
+    await expect(page.locator('.stats-grid')).toContainText('95');
+    await expect(page.locator('.stats-grid')).toContainText('68');
+    await expectNoWcagAAViolations(page, browserName);
+  });
+
   test('merges three sections, previews Project 1 at 35 points (55.6%, 10 of 18), downloads real PDF, and passes axe on every step', async ({
     page,
     browserName,
@@ -62,7 +163,6 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(page.getByText('section-C.csv', { exact: true })).toBeVisible();
     await expect(page.locator('.file-summary-bar__meta')).toContainText('18 students');
     await expect(liveRegion).toContainText('18 students');
-    // Test Student excluded warnings are visible -> verify axe with warnings shown
     await expect(page.getByText(/Test Student/).first()).toBeVisible();
     await expectNoWcagAAViolations(page, browserName);
 
@@ -71,25 +171,23 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(page.locator('#step-2-heading')).toBeFocused();
     await expectNoWcagAAViolations(page, browserName);
 
-    // Search filters assignments cleanly
+    // Search filters cleanly
     const search = page.getByRole('searchbox', { name: /Search assignments/i });
     await search.fill('no-such-assignment');
     await expect(page.getByText(/No assignments match/i)).toBeVisible();
     await page.getByRole('button', { name: 'Clear search' }).click();
 
-    // Select Project 1 -> opens Steps 3 & 4
-    await page.locator('.assignment-option', { hasText: 'Project 1' }).click();
+    // Check Project 1 -> Next -> Steps 3 & 4
+    await page.getByRole('checkbox', { name: /Project 1/i }).check();
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
     await expect(page.locator('#step-3-heading')).toBeFocused();
     await expect(page.locator('#step-4-heading')).toBeVisible();
 
-    // Verify defaults: anonymize ON, target success rate 70
-    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByLabel('Target success rate (%)')).toHaveValue('70');
-
-    // Set target to 35 points in Points mode
+    // Set target to 35 points in Points mode & turn Anonymize ON
     await page.getByRole('button', { name: 'Points', exact: true }).click();
     const targetScoreInput = page.getByRole('textbox', { name: 'Target score' });
     await targetScoreInput.fill('35');
+    await page.getByRole('switch', { name: /Replace student names/i }).click();
 
     // Assert exact real calculator output from fixtures/three-sections-matching-ids/expected.json
     await expect(page.getByText('Same as 70% of the points possible')).toBeVisible();
@@ -99,7 +197,6 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(
       page.getByText('Target not met: 55.6% vs target 70% (-14.4 points)', { exact: true }),
     ).toBeVisible();
-    // Every section has >= 5 counted students so Section column is visible even when anonymized
     await expect(page.getByRole('columnheader', { name: 'Section' })).toBeVisible();
 
     // Expand optional header fields and verify live update in preview
@@ -152,13 +249,10 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(step2Nav).toBeDisabled();
     await expect(page.getByText(/Resolve the items above to continue/i)).toBeVisible();
     await expect(page.getByRole('alert').filter({ hasText: 'Lab 1' })).toBeVisible();
-
-    // Axe passes while blocking warnings, proposal card, and conflict card are all visible
     await expectNoWcagAAViolations(page, browserName);
 
     // Confirm the Midterm Project name-match proposal
     await page.getByRole('button', { name: 'Same assignment' }).click();
-    // Still blocked until Lab 1 points conflict is resolved
     await expect(nextBtn).toBeDisabled();
 
     // Resolve Lab 1 points-possible conflict (pick 20 pts; conflict card unmounts once resolved)
@@ -169,13 +263,14 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
 
     // Step 2 shows merged Midterm Project (11 scored) and resolved Lab 1 (20 pts)
     await nextBtn.click();
-    const midtermOption = page.locator('.assignment-option', { hasText: 'Midterm Project' });
+    const midtermOption = page.locator('.check-option', { hasText: 'Midterm Project' });
     await expect(midtermOption).toHaveCount(1);
     await expect(midtermOption).toContainText('Students with a score: 11');
-    await expect(page.locator('.assignment-option', { hasText: 'Reflection' })).toHaveCount(2);
+    await expect(page.locator('.check-option', { hasText: 'Reflection' })).toHaveCount(2);
 
     // Choose Lab 1 and check 70% target / 50% rate -> 54.5% (6 of 11 students), Target met
-    await page.locator('.assignment-option', { hasText: 'Lab 1' }).click();
+    await page.getByRole('checkbox', { name: /Lab 1/i }).check();
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
     await page.getByLabel('Target success rate (%)').fill('50');
     await expect(page.locator('.report-hero__percent')).toHaveText('54.5%');
     await expect(page.locator('.report-hero__fraction')).toContainText('6 of 11');
@@ -189,38 +284,32 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
   }) => {
     await page.goto('/');
 
-    // Non-CSV rejection
     await page.locator('input[type="file"]').setInputFiles(BAD_NON_CSV);
     await expect(page.getByRole('alert')).toContainText('not a .csv file');
 
-    // Empty CSV rejection
     await page.locator('input[type="file"]').setInputFiles(BAD_EMPTY);
     await expect(page.getByRole('alert')).toContainText('is empty');
 
-    // Wrong encoding (Latin-1) rejection
     await page.locator('input[type="file"]').setInputFiles(BAD_LATIN1);
     await expect(page.getByRole('alert')).toContainText('UTF-8');
 
-    // Not a Canvas gradebook rejection
     await page.locator('input[type="file"]').setInputFiles(BAD_NOT_GRADEBOOK);
     await expect(page.getByRole('alert')).toContainText('Canvas gradebook');
     await expectNoWcagAAViolations(page, browserName);
 
-    // Duplicate-student fixture shows warnings for both duplicated students
     await page.locator('input[type="file"]').setInputFiles(DUPLICATE_STUDENT);
     await expect(page.getByText('file-1.csv', { exact: true })).toBeVisible();
     await expect(page.getByText('file-2.csv', { exact: true })).toBeVisible();
     await expect(page.getByText(/appears in more than one file/i)).toHaveCount(2);
     await expectNoWcagAAViolations(page, browserName);
 
-    // Advance and check deduplicated calculation (7 students, 5 of 7 = 71.4%, Target met)
     await page.getByRole('button', { name: /Next: Choose assignment/i }).click();
-    await page.locator('.assignment-option', { hasText: 'Quiz 1' }).click();
+    await page.getByRole('checkbox', { name: /Quiz 1/i }).check();
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
     await expect(page.locator('.report-hero__percent')).toHaveText('71.4%');
     await expect(page.locator('.report-hero__fraction')).toContainText('5 of 7');
     await expect(page.getByText('Target met', { exact: true })).toBeVisible();
 
-    // Start over clears all uploaded files and returns to Step 1
     await page.getByRole('button', { name: 'Start over' }).click();
     await expect(page.locator('#step-1-heading')).toBeFocused();
     await expect(page.getByText('file-1.csv', { exact: true })).toHaveCount(0);
@@ -232,7 +321,6 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
   }) => {
     await page.goto('/');
 
-    // Skip link and header tab order (WebKit defaults Tab to skip <a> unless Alt+Tab)
     const skipLink = page.getByRole('link', { name: 'Skip to main content' });
     const guideLink = page.getByRole('link', {
       name: 'Quick start guide (opens in a new tab)',
@@ -252,7 +340,6 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     }
     await expect(page.getByRole('button', { name: 'Start over' })).toBeFocused();
 
-    // Upload real single-section CSV, then operate Steps 1 -> 4 purely with keyboard
     await page.locator('input[type="file"]').setInputFiles(SINGLE_SECTION);
     await expect(page.getByText('gradebook.csv', { exact: true })).toBeVisible();
 
@@ -261,9 +348,14 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await page.keyboard.press('Enter');
     await expect(page.locator('#step-2-heading')).toBeFocused();
 
-    const essayOption = page.locator('.assignment-option', { hasText: 'Essay 1' });
-    await essayOption.focus();
+    const essayCheckbox = page.getByRole('checkbox', { name: /Essay 1/i });
+    await essayCheckbox.focus();
     await page.keyboard.press('Space');
+    await expect(essayCheckbox).toBeChecked();
+
+    const toTargetsBtn = page.getByRole('button', { name: /Next: Set targets/i });
+    await toTargetsBtn.focus();
+    await page.keyboard.press('Enter');
     await expect(page.locator('#step-3-heading')).toBeFocused();
 
     // Real single-section Essay 1 at 70% (21 of 30) -> 62.5% (5 of 8 students)
@@ -276,11 +368,11 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(blanksZero).toBeChecked();
     await expect(page.locator('.report-hero__percent')).toHaveText('50.0%');
 
-    // Toggle anonymize switch OFF with Space
-    const anonymizeSwitch = page.getByRole('switch');
+    // Toggle anonymize switch ON with Space
+    const anonymizeSwitch = page.getByRole('switch', { name: /Replace student names/i });
     await anonymizeSwitch.focus();
     await page.keyboard.press('Space');
-    await expect(anonymizeSwitch).toHaveAttribute('aria-checked', 'false');
+    await expect(anonymizeSwitch).toHaveAttribute('aria-checked', 'true');
 
     // Activate Start over with Enter -> focus lands cleanly on Step 1 heading
     const startOver = page.getByRole('button', { name: 'Start over' });
@@ -306,19 +398,24 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await checkNoHorizontalOverflow();
     await expectNoWcagAAViolations(page, browserName);
 
-    await page.locator('input[type="file"]').setInputFiles(THREE_SECTIONS);
-    await expect(page.getByText('section-C.csv', { exact: true })).toBeVisible();
+    await page.locator('input[type="file"]').setInputFiles(CATEGORIES_TOTAL);
+    await expect(page.getByText('gradebook.csv', { exact: true })).toBeVisible();
     await checkNoHorizontalOverflow();
     await expectNoWcagAAViolations(page, browserName);
 
     await page.getByRole('button', { name: /Next: Choose assignment/i }).click();
+    await page.getByRole('checkbox', { name: /HW 1/i }).check();
+    await page.getByRole('checkbox', { name: /HW 2/i }).check();
     await checkNoHorizontalOverflow();
     await expectNoWcagAAViolations(page, browserName);
 
-    await page.locator('.assignment-option', { hasText: 'Project 1' }).click();
-    await page.getByRole('button', { name: 'Points', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Target score' }).fill('35');
-    await expect(page.locator('.report-hero__percent')).toHaveText('55.6%');
+    await page.getByRole('button', { name: /Next: Set targets/i }).click();
+    await expect(page.locator('.report-hero__percent')).toHaveText('66.7%');
+    await checkNoHorizontalOverflow();
+    await expectNoWcagAAViolations(page, browserName);
+
+    await page.getByRole('switch', { name: /Use a target score/i }).click();
+    await expect(page.locator('.stats-grid')).toBeVisible();
     await checkNoHorizontalOverflow();
     await expectNoWcagAAViolations(page, browserName);
   });
@@ -345,7 +442,6 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(guideLink).toHaveAttribute('target', '_blank');
     await expect(guideLink).toHaveAttribute('rel', 'noopener noreferrer');
 
-    // Keyboard reachability
     if (browserName === 'webkit') {
       await guideLink.focus();
     } else {
@@ -354,7 +450,6 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     }
     await expect(guideLink).toBeFocused();
 
-    // Open the guide in a new tab and verify it loads cleanly and passes axe WCAG 2.1 A/AA
     const popupPromise = page.waitForEvent('popup');
     await page.keyboard.press('Enter');
     const guidePage = await popupPromise;

@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { ReportController } from '../../app/controller';
 import { message, ui } from '../../shared/messages';
 import type {
+  AssignmentKind,
   CalcError,
   MergeChoices,
   Report,
@@ -11,10 +12,10 @@ import type {
 import { useControllerState } from '../hooks/useControllerState';
 import { InfoIcon } from '../icons';
 import { isCalcError, type StepId } from '../types';
-import { isValidDecimalString } from '../utils/decimalCompare';
+import { compareDecimalStrings, isValidDecimalString } from '../utils/decimalCompare';
 import { HeaderBar } from './HeaderBar';
 import { Step1Upload } from './Step1Upload';
-import { Step2Assignment } from './Step2Assignment';
+import { type SelectableItem, Step2Assignment } from './Step2Assignment';
 import { Step3Options } from './Step3Options';
 import { Step4Preview } from './Step4Preview';
 import { StepNav } from './StepNav';
@@ -28,11 +29,13 @@ function createDefaultChoices(): MergeChoices {
 
 function createDefaultOptions(): ReportOptions {
   return {
-    assignmentKey: '',
+    useTotal: false,
+    assignmentKeys: [],
+    targetEnabled: true,
     targetMode: 'percent',
     targetValue: '70',
     targetRate: '70',
-    anonymize: true,
+    anonymize: false,
     blankPolicy: 'exclude',
     headerFields: {},
   };
@@ -99,10 +102,21 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     prevExpiredRef.current = sessionExpired;
   }, [sessionExpired, announce, requestFocusStep]);
 
-  const assignments = useMemo(() => {
+  const selectableItems: SelectableItem[] = useMemo(() => {
     if (!merged) return [];
-    return controller.listAssignments();
+    const kindByKey = new Map<string, AssignmentKind>(
+      merged.assignments.map((assignment) => [assignment.key, assignment.kind ?? 'assignment']),
+    );
+    return controller.listAssignments().map((option) => ({
+      ...option,
+      kind: kindByKey.get(option.key) ?? 'assignment',
+    }));
   }, [controller, merged]);
+
+  const hasTotalItem = useMemo(
+    () => selectableItems.some((item) => item.kind === 'total'),
+    [selectableItems],
+  );
 
   const hasUnresolvedConflicts = useMemo(() => {
     if (!merged) return false;
@@ -119,15 +133,19 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   const step2Unlocked =
     merged !== null &&
     files.length > 0 &&
-    assignments.length > 0 &&
+    selectableItems.length > 0 &&
     !hasBlockingIssues;
 
-  const selectedAssignment = useMemo(() => {
-    if (!options.assignmentKey) return null;
-    return assignments.find((a) => a.key === options.assignmentKey) ?? null;
-  }, [assignments, options.assignmentKey]);
+  const selectedItems = useMemo(() => {
+    if (options.useTotal) return [];
+    const byKey = new Map(selectableItems.map((item) => [item.key, item]));
+    return options.assignmentKeys
+      .map((key) => byKey.get(key))
+      .filter((item): item is SelectableItem => item !== undefined && item.kind !== 'total');
+  }, [options.useTotal, options.assignmentKeys, selectableItems]);
 
-  const step3Unlocked = step2Unlocked && selectedAssignment !== null;
+  const hasValidSelection = options.useTotal ? hasTotalItem : selectedItems.length > 0;
+  const step3Unlocked = step2Unlocked && hasValidSelection;
   const maxUnlockedStep: StepId = step3Unlocked ? 4 : step2Unlocked ? 2 : 1;
 
   // Guard against staying on a step that became locked after file removal / conflict.
@@ -148,38 +166,94 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     }
   }, [focusRequest, effectiveStep]);
 
+  // Determine whether Points mode is allowed for the current selection (no JS floats).
+  const { pointsModeAllowed, pointsBasis, pointsDisabledReason } = useMemo(() => {
+    if (options.useTotal) {
+      return {
+        pointsModeAllowed: false,
+        pointsBasis: '100',
+        pointsDisabledReason: ui.targets.pointsDisabledPercentOnly,
+      };
+    }
+    if (selectedItems.length === 0) {
+      return {
+        pointsModeAllowed: true,
+        pointsBasis: null,
+        pointsDisabledReason: null,
+      };
+    }
+    if (selectedItems.some((item) => item.kind === 'category')) {
+      return {
+        pointsModeAllowed: false,
+        pointsBasis: '100',
+        pointsDisabledReason:
+          selectedItems.length === 1
+            ? ui.targets.pointsDisabledPercentOnly
+            : ui.targets.pointsDisabledMixedBasis,
+      };
+    }
+    const firstPoints = selectedItems[0].pointsPossible;
+    if (firstPoints === null) {
+      return {
+        pointsModeAllowed: true,
+        pointsBasis: null,
+        pointsDisabledReason: null,
+      };
+    }
+    const allSamePoints = selectedItems.every(
+      (item) =>
+        item.pointsPossible !== null &&
+        compareDecimalStrings(item.pointsPossible, firstPoints) === 0,
+    );
+    if (!allSamePoints) {
+      return {
+        pointsModeAllowed: false,
+        pointsBasis: '100',
+        pointsDisabledReason: ui.targets.pointsDisabledMixedBasis,
+      };
+    }
+    return {
+      pointsModeAllowed: true,
+      pointsBasis: firstPoints,
+      pointsDisabledReason: null,
+    };
+  }, [options.useTotal, selectedItems]);
+
+  const effectiveOptions: ReportOptions = useMemo(() => {
+    if (!pointsModeAllowed && options.targetMode === 'points') {
+      return { ...options, targetMode: 'percent' };
+    }
+    return options;
+  }, [options, pointsModeAllowed]);
+
   const targetWarnings = useMemo(() => {
-    if (!step3Unlocked || !selectedAssignment) return [];
-    return controller.checkTarget(options);
-  }, [controller, options, selectedAssignment, step3Unlocked]);
+    if (!step3Unlocked || !effectiveOptions.targetEnabled) return [];
+    return controller.checkTarget(effectiveOptions);
+  }, [controller, effectiveOptions, step3Unlocked]);
 
   const targetEquivalent = useMemo(() => {
-    if (!step3Unlocked || !selectedAssignment) return null;
+    if (!step3Unlocked || !effectiveOptions.targetEnabled || !pointsModeAllowed) return null;
+    const referenceKey = effectiveOptions.assignmentKeys[0];
+    if (!referenceKey) return null;
     return controller.targetEquivalent(
-      options.assignmentKey,
-      options.targetMode,
-      options.targetValue,
+      referenceKey,
+      effectiveOptions.targetMode,
+      effectiveOptions.targetValue,
     );
-  }, [
-    controller,
-    options.assignmentKey,
-    options.targetMode,
-    options.targetValue,
-    selectedAssignment,
-    step3Unlocked,
-  ]);
+  }, [controller, effectiveOptions, pointsModeAllowed, step3Unlocked]);
 
   const hasBlockingTargetError = useMemo(() => {
-    const trimmed = options.targetValue.trim();
+    if (!effectiveOptions.targetEnabled) return false;
+    const trimmed = effectiveOptions.targetValue.trim();
     if (trimmed.length === 0 || !isValidDecimalString(trimmed)) return true;
     return targetWarnings.some((w) => w.severity === 'blocking');
-  }, [options.targetValue, targetWarnings]);
+  }, [effectiveOptions.targetEnabled, effectiveOptions.targetValue, targetWarnings]);
 
   // Live preview computed strictly by the controller (shared calculator — zero UI math).
   const preview: Report | CalcError | null = useMemo(() => {
-    if (!step3Unlocked || !selectedAssignment) return null;
-    return controller.preview(options);
-  }, [controller, options, selectedAssignment, step3Unlocked]);
+    if (!step3Unlocked) return null;
+    return controller.preview(effectiveOptions);
+  }, [controller, effectiveOptions, step3Unlocked]);
 
   // Announce preview recalculations politely when on Steps 3/4.
   const lastPreviewResultRef = useRef<string>('');
@@ -191,6 +265,24 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
       announce(summary);
     }
   }, [effectiveStep, preview, announce]);
+
+  const selectedSummary = useMemo(() => {
+    if (options.useTotal) {
+      return { title: ui.targets.selectedSummaryTotal, detail: undefined };
+    }
+    if (selectedItems.length === 1) {
+      return { title: selectedItems[0].name, detail: undefined };
+    }
+    const names = selectedItems.map((item) => item.name);
+    const detail =
+      names.length <= 3
+        ? names.join(', ')
+        : `${names.slice(0, 3).join(', ')} (+${names.length - 3})`;
+    return {
+      title: ui.targets.selectedSummaryMultiple(selectedItems.length),
+      detail,
+    };
+  }, [options.useTotal, selectedItems]);
 
   const handleSelectStep = useCallback(
     (step: StepId) => {
@@ -221,6 +313,17 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     [controller, announce],
   );
 
+  const pruneMissingSelections = useCallback(
+    (availableKeys: Set<string>, hasTotal: boolean) => {
+      setOptions((prev) => ({
+        ...prev,
+        useTotal: prev.useTotal && hasTotal,
+        assignmentKeys: prev.assignmentKeys.filter((key) => availableKeys.has(key)),
+      }));
+    },
+    [],
+  );
+
   const handleRemoveFile = useCallback(
     (fileName: string) => {
       setDownloadError(null);
@@ -230,15 +333,14 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
         setChoices(createDefaultChoices());
         setCurrentStep(1);
       }
-      if (
-        options.assignmentKey &&
-        !controller.listAssignments().some((a) => a.key === options.assignmentKey)
-      ) {
-        setOptions((prev) => ({ ...prev, assignmentKey: '' }));
-      }
+      const remaining = latest.merged?.assignments ?? [];
+      pruneMissingSelections(
+        new Set(remaining.filter((a) => a.kind !== 'total').map((a) => a.key)),
+        remaining.some((a) => a.kind === 'total'),
+      );
       announce(ui.upload.removed(fileName));
     },
-    [controller, options.assignmentKey, announce],
+    [controller, pruneMissingSelections, announce],
   );
 
   const handleToggleProposal = useCallback(
@@ -257,14 +359,13 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
       setChoices(nextChoices);
       controller.confirmChoices(nextChoices);
 
-      if (
-        options.assignmentKey &&
-        !controller.listAssignments().some((a) => a.key === options.assignmentKey)
-      ) {
-        setOptions((prev) => ({ ...prev, assignmentKey: '' }));
-      }
+      const remaining = controller.getState().merged?.assignments ?? [];
+      pruneMissingSelections(
+        new Set(remaining.filter((a) => a.kind !== 'total').map((a) => a.key)),
+        remaining.some((a) => a.kind === 'total'),
+      );
     },
-    [choices, controller, options.assignmentKey],
+    [choices, controller, pruneMissingSelections],
   );
 
   const handleResolveConflict = useCallback(
@@ -282,41 +383,61 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     [choices, controller],
   );
 
-  const handleSelectAssignment = useCallback(
-    (assignmentKey: string) => {
-      setDownloadError(null);
-      const nextAssignment = assignments.find((a) => a.key === assignmentKey);
-      setOptions((prev) => ({
+  const handleChangeUseTotal = useCallback((useTotal: boolean) => {
+    setDownloadError(null);
+    setOptions((prev) => ({
+      ...prev,
+      useTotal,
+      targetMode: useTotal ? 'percent' : prev.targetMode,
+    }));
+  }, []);
+
+  const handleToggleItem = useCallback((key: string) => {
+    setDownloadError(null);
+    setOptions((prev) => {
+      const exists = prev.assignmentKeys.includes(key);
+      const nextKeys = exists
+        ? prev.assignmentKeys.filter((k) => k !== key)
+        : [...prev.assignmentKeys, key];
+      return {
         ...prev,
-        assignmentKey,
-        targetMode:
-          nextAssignment && nextAssignment.pointsPossible === null ? 'points' : prev.targetMode,
-      }));
-      setCurrentStep(3);
-      if (nextAssignment) {
-        announce(ui.assignment.select(nextAssignment.name));
-      }
-      requestFocusStep(3);
-    },
-    [assignments, announce, requestFocusStep],
-  );
+        useTotal: false,
+        assignmentKeys: nextKeys,
+      };
+    });
+  }, []);
+
+  const handleClearSelection = useCallback(() => {
+    setDownloadError(null);
+    setOptions((prev) => ({ ...prev, assignmentKeys: [] }));
+  }, []);
 
   const handleChangeTargetMode = useCallback(
     (nextMode: TargetMode) => {
-      if (nextMode === options.targetMode) return;
-      const converted = controller.targetEquivalent(
-        options.assignmentKey,
-        options.targetMode,
-        options.targetValue,
-        'full',
-      );
+      if (nextMode === effectiveOptions.targetMode) return;
+      if (nextMode === 'points' && !pointsModeAllowed) return;
+      const referenceKey = effectiveOptions.assignmentKeys[0];
+      const converted = referenceKey
+        ? controller.targetEquivalent(
+            referenceKey,
+            effectiveOptions.targetMode,
+            effectiveOptions.targetValue,
+            'full',
+          )
+        : null;
       setOptions((prev) => ({
         ...prev,
         targetMode: nextMode,
         targetValue: converted ?? prev.targetValue,
       }));
     },
-    [controller, options.assignmentKey, options.targetMode, options.targetValue],
+    [
+      controller,
+      effectiveOptions.assignmentKeys,
+      effectiveOptions.targetMode,
+      effectiveOptions.targetValue,
+      pointsModeAllowed,
+    ],
   );
 
   const handleDownloadPdf = useCallback(async () => {
@@ -324,14 +445,14 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     setIsDownloading(true);
     setDownloadError(null);
     try {
-      await controller.downloadPdf(options);
+      await controller.downloadPdf(effectiveOptions);
       announce(ui.preview.downloaded);
     } catch {
       setDownloadError(ui.preview.downloadFailed);
     } finally {
       setIsDownloading(false);
     }
-  }, [controller, options, preview, isDownloading, hasBlockingTargetError, announce]);
+  }, [controller, effectiveOptions, preview, isDownloading, hasBlockingTargetError, announce]);
 
   const handleStartOver = useCallback(() => {
     controller.startOver();
@@ -394,20 +515,27 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
 
         {effectiveStep === 2 && (
           <Step2Assignment
-            assignments={assignments}
-            selectedAssignmentKey={options.assignmentKey}
+            items={selectableItems}
+            useTotal={options.useTotal}
+            selectedKeys={options.assignmentKeys}
             headingRef={step2HeadingRef}
-            onSelectAssignment={handleSelectAssignment}
+            onChangeUseTotal={handleChangeUseTotal}
+            onToggleItem={handleToggleItem}
+            onClearSelection={handleClearSelection}
             onBack={() => handleSelectStep(1)}
             onContinue={() => handleSelectStep(3)}
           />
         )}
 
-        {(effectiveStep === 3 || effectiveStep === 4) && selectedAssignment && (
+        {(effectiveStep === 3 || effectiveStep === 4) && hasValidSelection && (
           <div className="workspace-split">
             <Step3Options
-              assignment={selectedAssignment}
-              options={options}
+              selectedSummaryTitle={selectedSummary.title}
+              selectedSummaryDetail={selectedSummary.detail}
+              pointsBasis={pointsBasis}
+              pointsModeAllowed={pointsModeAllowed}
+              pointsDisabledReason={pointsDisabledReason}
+              options={effectiveOptions}
               targetEquivalent={targetEquivalent}
               targetWarnings={targetWarnings}
               headingRef={step3HeadingRef}
