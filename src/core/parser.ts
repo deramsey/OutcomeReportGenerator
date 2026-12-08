@@ -10,6 +10,11 @@ const assignmentSuffix = /\s*\((\d+)\)$/u;
 const categoryHeader = /^(.+?)\s+Current Score$/su;
 const studentNamePattern = /^[^,]+,\s*\S/u;
 
+function categoryName(label: string): string | undefined {
+  const name = categoryHeader.exec(label)?.[1].trim();
+  return name && !/(?:^|\s)Unposted$/u.test(name) ? name : undefined;
+}
+
 function fail(error: ParseFailure): never {
   throw error;
 }
@@ -70,16 +75,29 @@ export const parseGradebook: ParseGradebook = (fileName, bytes) => {
   }
 
   const assignmentKeys = new Set<string>();
+  const categoryNames = identity.map(categoryName);
+  const originalCategoryNames = new Set(categoryNames);
+  const categoryNumbers = new Map<string, number>();
   const columns: { index: number; assignment: Assignment; nonNumeric: number }[] = [];
   for (const [index, header] of headers.entries()) {
     const label = identity[index];
     const match = assignmentSuffix.exec(label);
-    const name = match
+    const originalName = match
       ? label.slice(0, match.index).trim()
-      : categoryHeader.exec(label)?.[1].trim();
-    if (!name || (!match && /(?:^|\s)Unposted$/u.test(name))) continue;
+      : categoryNames[index];
+    if (!originalName) continue;
     const canvasId = match?.[1] ?? '';
-    const key = match ? canvasId : `category:${name}`;
+    let name = originalName;
+    let key = canvasId;
+    if (!match) {
+      let number = (categoryNumbers.get(originalName) ?? 0) + 1;
+      // Keep the original key and label available to any explicitly named group.
+      while (number > 1 && (originalCategoryNames.has(`${originalName}#${number}`) ||
+          originalCategoryNames.has(`${originalName} (${number})`))) number++;
+      categoryNumbers.set(originalName, number);
+      key = `category:${originalName}${number === 1 ? '' : `#${number}`}`;
+      if (number > 1) name = `${originalName} (${number})`;
+    }
     const kind = match ? 'assignment' : 'category';
     const points = match ? pointsRow[index]?.trim() || null : '100';
     if (assignmentKeys.has(key) || (points !== null && !decimalLiteral.test(points))) {

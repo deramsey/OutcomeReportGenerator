@@ -83,9 +83,11 @@ function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warn
   const candidates = nameMatchCandidates(groupsByAssignment);
   const proposals: NameMatchProposal[] = [];
   const conflicts: PointsConflict[] = [];
+  const matchedFiles = new Set<ParsedGradebook>();
   const confirmed = new Map<AssignmentMember[], { key: string; members: AssignmentMember[] }>();
   for (const groups of candidates) {
     const members = groups.flat();
+    for (const { file } of members) matchedFiles.add(file);
     const key = 'name:' + groups.map(group => group[0].assignment.canvasId).sort().join(',');
     const { name } = members[0].assignment;
     const [{ pointsPossible }] = distinctPoints(members);
@@ -103,7 +105,6 @@ function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warn
 
   const keysByFile = new Map<ParsedGradebook, Map<string, string>>();
   for (const file of parsed) keysByFile.set(file, new Map());
-  const matchedFiles = new Set<ParsedGradebook>();
   const assignments: Assignment[] = [];
   for (const group of groupsByAssignment) {
     const match = confirmed.get(group);

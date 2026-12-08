@@ -31,6 +31,7 @@ export function resolveReportSelection(cls: MergedClass | null, selection: Repor
     items.push({ assignment, points });
   }
 
-  const percentOnly = items.some(item => !item.points.eq(items[0].points));
-  return { items, percentOnly, basis: percentOnly ? new Decimal(100) : items[0].points };
+  const mixed = items.some(item => !item.points.eq(items[0].points));
+  const percentOnly = mixed || (items.length === 1 && items[0].assignment.kind !== 'assignment');
+  return { items, mixed, percentOnly, basis: mixed ? new Decimal(100) : items[0].points };
 }

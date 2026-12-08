@@ -64,7 +64,7 @@ export const calculateReport: CalculateReport = (cls, options, today) => {
   const { useTotal, targetEnabled, anonymize, blankPolicy } = options;
   const selection = resolveReportSelection(cls, options);
   if ('code' in selection) return selection;
-  const { items, basis, percentOnly } = selection;
+  const { items, basis, mixed, percentOnly } = selection;
   const target = targetEnabled ? readDecimal(options.targetValue) : null;
   const rate = targetEnabled ? readDecimal(options.targetRate) : null;
   if (targetEnabled && (target === null || rate === null || rate.lt(0) || rate.gt(100))) {
@@ -72,7 +72,7 @@ export const calculateReport: CalculateReport = (cls, options, today) => {
   }
 
   const scoreSource = useTotal ? 'total' : items.length > 1 ? 'average' : 'single';
-  const scores = collectReportScores(cls, items, percentOnly, blankPolicy, target, rate);
+  const scores = collectReportScores(cls, items, mixed, blankPolicy, target, rate);
   const { D, scale, blank, excused, nonNumeric } = scores;
   const counted = scores.rows.length;
   if (counted === 0) return { code: 'no-counted-students', params: { nonNumeric } };

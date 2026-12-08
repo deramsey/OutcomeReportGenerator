@@ -121,6 +121,29 @@ describe('parseGradebook Canvas exports', () => {
     ]);
   });
 
+  it.each([
+    { explicitNames: [], keys: ['category:Labs', 'category:Labs#2', 'category:Labs#3'], labels: ['Labs', 'Labs (2)', 'Labs (3)'] },
+    {
+      explicitNames: ['Labs#2', 'Labs (3)'],
+      keys: ['category:Labs', 'category:Labs#4', 'category:Labs#5', 'category:Labs#2', 'category:Labs (3)'],
+      labels: ['Labs', 'Labs (4)', 'Labs (5)', 'Labs#2', 'Labs (3)'],
+    },
+  ])('preserves distinct scores for repeated category headers ($labels)', ({ explicitNames, keys, labels }) => {
+    const csv = new TextDecoder().decode(fixtureBytes('categories-total/gradebook.csv'));
+    const { data } = Papa.parse<string[]>(csv, { skipEmptyLines: true });
+    data[0].push('Labs Current Score', 'Labs Current Score', ...explicitNames.map(name => `${name} Current Score`));
+    data[1].push('(read only)', '(read only)', ...explicitNames.map(() => '(read only)'));
+    for (const row of data.slice(2)) row.push('11', '22', ...explicitNames.map(() => '33'));
+
+    const parsed = parseGradebook(fileName, new TextEncoder().encode(Papa.unparse(data)).buffer);
+    const categories = parsed.assignments.filter(item => item.kind === 'category');
+    expect(categories.map(({ key }) => key)).toEqual(keys);
+    expect(categories.map(({ name }) => name)).toEqual(labels);
+    expect(keys.slice(0, 3).map(key =>
+      parsed.scores.find(score => score.assignmentKey === key && score.canvasId === parsed.students[0].canvasId)?.value,
+    )).toEqual(['100', '11', '22']);
+  });
+
   it('prefers every numeric override and falls back for an invalid override', () => {
     const csv = new TextDecoder().decode(fixtureBytes('categories-total/gradebook.csv'));
     const { data } = Papa.parse<string[]>(csv, { skipEmptyLines: true });
