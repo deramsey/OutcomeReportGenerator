@@ -72,7 +72,8 @@ function countingRules(blankPolicy: BlankPolicy, excused: number, blank: number,
 }
 
 function reportFileName(title: string, date: string): string {
-  const safeTitle = title.replace(/\s*[<>:"/\\|?*]\s*/gu, ' - ').replace(/\s+/gu, ' ').trim();
+  const printableTitle = Array.from(title).filter(char => char.charCodeAt(0) > 0x1f).join('');
+  const safeTitle = printableTitle.replace(/\s*[<>:"/\\|?*]\s*/gu, ' - ').replace(/\s+/gu, ' ').trim();
   const stem = Array.from(safeTitle).slice(0, 56).join('').replace(/[. -]+$/u, '').replace(/^[. -]+/u, '');
   return stem ? `${stem} - ${date}.pdf` : `${date}.pdf`;
 }
@@ -109,9 +110,9 @@ export const calculateReport: CalculateReport = (cls, options, today): Report | 
   const targetPercent = targetMode === 'percent'
     ? target
     : target.times(100).div(arithmeticPoints).toDecimalPlaces(1);
-  const targetScorePoints = targetPoints.toString();
-  const targetScorePercent = targetPercent.toString();
-  const pointsPossible = possible.toString();
+  const targetScorePoints = targetPoints.toFixed();
+  const targetScorePercent = targetPercent.toFixed();
+  const pointsPossible = possible.toFixed();
   const showSection = showSectionColumn(cls.students, countedScores, anonymize);
 
   countedScores.sort((a, b) => anonymize
@@ -124,7 +125,7 @@ export const calculateReport: CalculateReport = (cls, options, today): Report | 
     return {
       label: anonymize ? `Student ${index + 1}` : student.displayName,
       section: showSection ? student.section : null,
-      score: score.toString(),
+      score: score.toFixed(),
       percent: `${new ExactDecimal(score).times(100).div(arithmeticPoints).toFixed(1)}%`,
       met: meetsTarget,
     };
@@ -133,10 +134,12 @@ export const calculateReport: CalculateReport = (cls, options, today): Report | 
   const numerator = new ExactDecimal(met).times(100);
   const targetNumerator = new ExactDecimal(rate).times(counted);
   const targetMet = numerator.gte(targetNumerator);
-  const targetRate = rate.toString();
+  const targetRate = rate.toFixed();
   const successRateDisplay = numerator.div(counted).toFixed(1);
   const difference = numerator.minus(targetNumerator).abs().div(counted).toFixed(1);
-  const delta = `${targetMet ? '+' : '-'}${difference}`;
+  const delta = !targetMet && difference === '0.0'
+    ? 'less than 0.1 points below'
+    : `${targetMet ? '+' : '-'}${difference} ${difference === '1.0' ? 'point' : 'points'}`;
   const title = assignment.name;
   return {
     title,
@@ -144,13 +147,13 @@ export const calculateReport: CalculateReport = (cls, options, today): Report | 
     pointsPossible,
     targetScorePoints,
     targetScorePercent,
-    targetScoreText: `Target score: ${targetScorePoints} of ${pointsPossible} points (${targetScorePercent}%)`,
+    targetScoreText: `Target score: ${targetScorePoints} of ${pointsPossible} ${possible.eq(1) ? 'point' : 'points'} (${targetScorePercent}%)`,
     counted, met, excused, blank, nonNumeric,
     successRateDisplay,
-    successRateText: `${successRateDisplay}% (${met} of ${counted} students)`,
+    successRateText: `${successRateDisplay}% (${met} of ${counted} ${counted === 1 ? 'student' : 'students'})`,
     targetRate,
     targetMet,
-    resultText: `${targetMet ? 'Target met' : 'Target not met'}: ${successRateDisplay}% vs target ${targetRate}% (${delta} points)`,
+    resultText: `${targetMet ? 'Target met' : 'Target not met'}: ${successRateDisplay}% vs target ${targetRate}% (${delta})`,
     countingRulesText: countingRules(blankPolicy, excused, blank, nonNumeric),
     showSection,
     anonymized: anonymize,

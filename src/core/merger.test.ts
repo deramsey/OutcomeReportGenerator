@@ -105,9 +105,35 @@ describe('mergeGradebooks', () => {
       parseFixture('three-sections-matching-ids', 'section-A.csv'),
     ];
     const merged = mergeGradebooks(files, noChoices);
-    expect(merged.warnings).toContainEqual({
-      code: 'files-look-like-different-courses', severity: 'warning', params: {},
-    });
+    expect(merged.warnings.filter(({ code }) => code === 'files-look-like-different-courses'))
+      .toEqual(files.map(({ fileName }) => ({
+        code: 'files-look-like-different-courses', severity: 'warning', params: { fileName },
+      })));
     expect(merged.assignments).toHaveLength(files[0].assignments.length + files[1].assignments.length);
+  });
+
+  it('names only the isolated file when other uploads share assignments', () => {
+    const unrelated = parseFixture('single-section', 'gradebook.csv');
+    const files = ['section-A.csv', 'section-B.csv'].map(file =>
+      parseFixture('three-sections-matching-ids', file));
+    const merged = mergeGradebooks([files[0], unrelated, files[1]], noChoices);
+    expect(merged.warnings.filter(({ code }) => code === 'files-look-like-different-courses'))
+      .toEqual([{
+        code: 'files-look-like-different-courses', severity: 'warning', params: { fileName: unrelated.fileName },
+      }]);
+  });
+
+  it('keeps isolated-file warnings until their only name match is accepted', () => {
+    const files = ['shell-1.csv', 'shell-2.csv'].map(file => parseFixture('two-shells-mismatched-ids', file));
+    for (const file of files) {
+      file.assignments = file.assignments.filter(({ name }) => name === 'Midterm Project');
+    }
+    const pending = mergeGradebooks(files, noChoices);
+    expect(pending.warnings.filter(({ code }) => code === 'files-look-like-different-courses')
+      .map(({ params }) => params.fileName)).toEqual(files.map(({ fileName }) => fileName));
+
+    const confirmed = mergeGradebooks(files, { ...noChoices, confirmedMatches: [pending.proposals[0].id] });
+    expect(confirmed.warnings.some(({ code }) => code === 'files-look-like-different-courses')).toBe(false);
+    expect(confirmed.assignments).toHaveLength(1);
   });
 });

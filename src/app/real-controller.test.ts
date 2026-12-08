@@ -80,10 +80,13 @@ describe('real report controller', () => {
     vi.advanceTimersByTime(idleMs - 1);
     expect(controller.preview({ ...defaultOptions, assignmentKey: assignment.key, targetValue: '35' }))
       .toMatchObject({ counted: 18, met: 10, showSection: true, successRateDisplay: '55.6' });
+    const removeFirstListener = controller.subscribe(vi.fn());
     vi.advanceTimersByTime(idleMs - 1);
+    expect(controller.getState().files).toHaveLength(3);
+    expect(controller.listAssignments()).not.toHaveLength(0);
     const updates = vi.fn();
     const unsubscribe = controller.subscribe(updates);
-    vi.advanceTimersByTime(idleMs - 1);
+    removeFirstListener();
     expect(updates).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(updates).toHaveBeenCalledExactlyOnceWith({

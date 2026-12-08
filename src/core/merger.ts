@@ -99,12 +99,9 @@ function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warn
     }
   }
 
-  if (parsed.length > 1 && !candidates.length && !byCanvasId.some(group => group.length > 1)) {
-    warnings.push({ code: 'files-look-like-different-courses', severity: 'warning', params: {} });
-  }
-
   const keysByFile = new Map<ParsedGradebook, Map<string, string>>();
   for (const file of parsed) keysByFile.set(file, new Map());
+  const matchedFiles = new Set<ParsedGradebook>();
   const assignments: Assignment[] = [];
   for (const group of byCanvasId) {
     const match = confirmed.get(group);
@@ -112,8 +109,10 @@ function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warn
     const members = match?.members ?? group;
     const first = group[0].assignment;
     const key = match?.key ?? first.key;
+    const shared = members.some(({ file }) => file !== members[0].file);
     for (const { assignment, file } of members) {
       keysByFile.get(file)?.set(assignment.key, key);
+      if (shared) matchedFiles.add(file);
     }
     assignments.push({
       ...first,
@@ -121,6 +120,17 @@ function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warn
       pointsPossible: selectPoints(first, distinctPoints(members), choices, conflicts, warnings),
       sourceColumns: members.flatMap(({ assignment }) => assignment.sourceColumns),
     });
+  }
+  if (parsed.length > 1) {
+    for (const file of parsed) {
+      if (!matchedFiles.has(file)) {
+        warnings.push({
+          code: 'files-look-like-different-courses',
+          severity: 'warning',
+          params: { fileName: file.fileName },
+        });
+      }
+    }
   }
   return { assignments, proposals, conflicts, keysByFile };
 }

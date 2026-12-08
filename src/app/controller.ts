@@ -184,18 +184,11 @@ export function createReportController(services: ControllerServices, touch: () =
   }
 
   return {
-    getState() {
-      touch();
-      return snapshot();
-    },
+    getState: snapshot,
 
     subscribe(listener) {
-      touch();
       listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-        touch();
-      };
+      return () => listeners.delete(listener);
     },
 
     addFiles(files) {
@@ -328,7 +321,6 @@ export function createReportController(services: ControllerServices, touch: () =
     },
 
     listAssignments() {
-      touch();
       const merged = state.merged;
       if (!merged) {
         return [];
@@ -414,7 +406,6 @@ export function createReportController(services: ControllerServices, touch: () =
     },
 
     startOver() {
-      touch();
       cancelPending();
       services.session.clear();
       publish({

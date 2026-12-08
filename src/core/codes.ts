@@ -16,7 +16,7 @@ export type ParserWarning =
 
 export type MergerWarning = AppWarning & (
   | { code: 'duplicate-student'; severity: 'warning'; params: { student: string; fileNames: string } }
-  | { code: 'files-look-like-different-courses'; severity: 'warning'; params: Record<string, never> }
+  | { code: 'files-look-like-different-courses'; severity: 'warning'; params: { fileName: string } }
   | { code: 'name-match-proposal'; severity: 'warning'; params: { name: string; pointsPossible: string } }
   | { code: 'points-conflict'; severity: 'blocking'; params: { name: string; values: string } }
 );

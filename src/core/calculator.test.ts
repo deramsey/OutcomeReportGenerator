@@ -59,6 +59,9 @@ describe('calculateReport fixture scenarios', () => {
       }
       expect(result).toMatchObject(expected);
       if ('code' in result) throw new Error('Fixture did not produce a report');
+      if (scenario.id === 'quiz-unrounded-rate-decides') {
+        expect(result.resultText).toBe('Target not met: 66.7% vs target 66.7% (less than 0.1 points below)');
+      }
       expect(result.rows).toHaveLength(result.counted);
       expect(result.sourceFiles).toEqual(names);
       if (anonymizedScoresInOrder) expect(result.rows.map(({ score }) => score)).toEqual(anonymizedScoresInOrder);
@@ -156,15 +159,52 @@ describe('calculateReport boundaries', () => {
 
   it('keeps extra-credit targets valid and removes unsafe filename characters', () => {
     const cls = singleSection();
-    cls.assignments[0].name = 'Portfolio: Web Site';
+    const controls = String.fromCharCode(...Array.from({ length: 32 }, (_, index) => index));
+    cls.assignments[0].name = `Portfolio${controls}: Web Site`;
     const result = calculateReport(cls, { ...essayOptions, targetValue: '34' }, today);
     expect(result).toMatchObject({
-      title: 'Portfolio: Web Site',
+      title: cls.assignments[0].name,
       fileName: `Portfolio - Web Site - ${today}.pdf`,
       targetScorePoints: '34',
       met: 0,
     });
     expect(calculateReport(cls, { ...essayOptions, targetValue: '-1' }, today)).toMatchObject({ met: 8 });
+  });
+
+  it('uses singular units for one possible point, counted student, or point of difference', () => {
+    const cls = singleSection();
+    cls.assignments[0].pointsPossible = '1';
+    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKey).slice(0, 1);
+    cls.scores[0].value = '1';
+    expect(calculateReport(cls, { ...essayOptions, targetValue: '1', targetRate: '99' }, today)).toMatchObject({
+      targetScoreText: 'Target score: 1 of 1 point (100%)',
+      successRateText: '100.0% (1 of 1 student)',
+      resultText: 'Target met: 100.0% vs target 99% (+1.0 point)',
+    });
+    expect(calculateReport(cls, { ...essayOptions, targetValue: '2', targetRate: '1' }, today)).toMatchObject({
+      successRateText: '0.0% (0 of 1 student)',
+      resultText: 'Target not met: 0.0% vs target 1% (-1.0 point)',
+    });
+  });
+
+  it('uses plain decimal strings for scores, targets, points possible, and rates', () => {
+    const cls = singleSection();
+    cls.assignments[0].pointsPossible = '1e+21';
+    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKey).slice(0, 2);
+    cls.scores[0].value = '1e+21';
+    cls.scores[1].value = '1e-8';
+    const options = { ...essayOptions, targetValue: '1e-8', targetRate: '1e-8' };
+    expect(calculateReport(cls, options, today)).toMatchObject({
+      pointsPossible: '1000000000000000000000',
+      targetScorePoints: '0.00000001',
+      targetRate: '0.00000001',
+      rows: [{ score: '1000000000000000000000' }, { score: '0.00000001' }],
+    });
+    expect(calculateReport(cls, { ...options, targetMode: 'percent' }, today)).toMatchObject({
+      targetScorePercent: '0.00000001',
+      targetScoreText: 'Target score: 100000000000 of 1000000000000000000000 points (0.00000001%)',
+      resultText: 'Target met: 50.0% vs target 0.00000001% (+50.0 points)',
+    });
   });
 
   it.each(['-0.1', '100.1', 'NaN', '0x2a'])('rejects invalid success rate %s', targetRate => {
