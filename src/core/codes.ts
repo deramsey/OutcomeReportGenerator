@@ -1,4 +1,4 @@
-import type { AppWarning, ParseError } from '../shared/types';
+import type { AppWarning, CalcError, ParseError } from '../shared/types';
 
 export type ParseFailure =
   | (ParseError & { code: 'empty' | 'wrong-encoding' | 'not-a-gradebook'; params: { fileName: string } })
@@ -19,4 +19,11 @@ export type MergerWarning = AppWarning & (
   | { code: 'files-look-like-different-courses'; severity: 'warning'; params: Record<string, never> }
   | { code: 'name-match-proposal'; severity: 'warning'; params: { name: string; pointsPossible: string } }
   | { code: 'points-conflict'; severity: 'blocking'; params: { name: string; values: string } }
+);
+
+export type CalculationFailure = CalcError & (
+  | { code: 'unknown-assignment'; params: { assignmentKey: string } }
+  | { code: 'bad-target'; params: { reason: 'invalid-target' } }
+  | { code: 'no-points-possible'; params: { assignment: string } }
+  | { code: 'no-counted-students'; params: { nonNumeric: number } }
 );

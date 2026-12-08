@@ -2,10 +2,10 @@ import Papa from 'papaparse';
 import type { ParseGradebook } from '../shared/modules';
 import type { Assignment, Score, Student } from '../shared/types';
 import type { ParseFailure, ParserWarning } from './codes';
+import { decimalLiteral } from './decimal-literal';
 
 const maxBytes = 25 * 1024 * 1024;
 const assignmentSuffix = /\s*\((\d+)\)$/u;
-const decimalLiteral = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/iu;
 
 function fail(error: ParseFailure): never {
   throw error;
