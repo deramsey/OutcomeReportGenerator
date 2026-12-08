@@ -1,0 +1,113 @@
+// @vitest-environment node
+
+import { describe, expect, it } from 'vitest';
+import type { MergeChoices } from '../shared/types';
+import { parseFixture, readExpected } from './fixture-helpers';
+import { mergeGradebooks } from './merger';
+
+const noChoices: MergeChoices = { confirmedMatches: [], pointsPossible: {} };
+
+describe('mergeGradebooks', () => {
+  it('combines matching Canvas IDs and preserves assignment and section order', () => {
+    const dir = 'three-sections-matching-ids';
+    const { merged: expected } = readExpected<{
+      merged: { studentCount: number; sections: string[]; sectionStudentCounts: Record<string, number> };
+    }>(dir);
+    const files = ['section-A.csv', 'section-B.csv', 'section-C.csv'].map(file => parseFixture(dir, file));
+    const merged = mergeGradebooks(files, noChoices);
+
+    expect(merged.students).toHaveLength(expected.studentCount);
+    expect(merged.files.flatMap(file => file.sections)).toEqual(expected.sections);
+    for (const [section, count] of Object.entries(expected.sectionStudentCounts)) {
+      expect(merged.students.filter(student => student.section === section)).toHaveLength(count);
+    }
+    expect(merged.files.every(file => file.excludedTestStudent)).toBe(true);
+    expect(merged.assignments.map(({ key }) => key)).toEqual(files[0].assignments.map(({ key }) => key));
+    expect(merged.assignments.every(({ sourceColumns }) => sourceColumns.length === 3)).toBe(true);
+    expect(merged.proposals).toEqual([]);
+    expect(merged.conflicts).toEqual([]);
+  });
+
+  it('proposes equal-point name matches and blocks unresolved points conflicts', () => {
+    const dir = 'two-shells-mismatched-ids';
+    const { merged: expected } = readExpected<{
+      merged: {
+        studentCount: number;
+        proposals: { name: string; pointsPossible: string }[];
+        conflicts: { name: string; options: string[] }[];
+      };
+    }>(dir);
+    const files = ['shell-1.csv', 'shell-2.csv'].map(file => parseFixture(dir, file));
+    const merged = mergeGradebooks(files, noChoices);
+    const [proposal] = merged.proposals;
+    const [conflict] = merged.conflicts;
+
+    expect(merged.students).toHaveLength(expected.studentCount);
+    expect(merged.proposals).toMatchObject(expected.proposals);
+    expect(merged.conflicts.map(({ name, options }) => ({
+      name, options: options.map(({ pointsPossible }) => pointsPossible),
+    }))).toEqual(expected.conflicts);
+    expect(merged.assignments.filter(({ name }) => name === 'Reflection')).toHaveLength(2);
+    expect(merged.assignments.filter(({ name }) => name === proposal.name)).toHaveLength(2);
+    expect(merged.warnings).toContainEqual(expect.objectContaining({ code: 'points-conflict', severity: 'blocking' }));
+    expect(mergeGradebooks(files, { ...noChoices, pointsPossible: { [conflict.assignmentKey]: '99' } }).conflicts)
+      .toEqual(merged.conflicts);
+
+    const confirmed = mergeGradebooks(files, {
+      confirmedMatches: [proposal.id],
+      pointsPossible: { [conflict.assignmentKey]: '25' },
+    });
+    expect(confirmed.proposals).toEqual([]);
+    expect(confirmed.conflicts).toEqual([]);
+    expect(confirmed.warnings.some(({ severity }) => severity === 'blocking')).toBe(false);
+    expect(confirmed.assignments.find(({ key }) => key === conflict.assignmentKey)?.pointsPossible).toBe('25');
+    expect(confirmed.assignments.filter(({ name }) => name === proposal.name)).toHaveLength(1);
+    expect(confirmed.scores.filter(({ assignmentKey }) => assignmentKey === proposal.id)).toHaveLength(expected.studentCount);
+  });
+
+  it('uses normalized names and equal decimal values even when formatting differs', () => {
+    const dir = 'two-shells-mismatched-ids';
+    const files = ['shell-1.csv', 'shell-2.csv'].map(file => parseFixture(dir, file));
+    const secondMidterm = files[1].assignments.find(({ name }) => name === 'Midterm Project');
+    if (!secondMidterm) throw new Error('Synthetic fixture is missing Midterm Project');
+    secondMidterm.name = '  MIDTERM   PROJECT ';
+    secondMidterm.pointsPossible = '100.00';
+    const merged = mergeGradebooks(files, noChoices);
+    expect(merged.proposals).toMatchObject([{ name: 'Midterm Project', pointsPossible: '100' }]);
+  });
+
+  it('deduplicates by student ID and keeps the first non-blank score per assignment', () => {
+    const dir = 'duplicate-student';
+    const { merged: expected } = readExpected<{
+      merged: { studentCount: number; duplicateWarnings: number };
+    }>(dir);
+    const files = ['file-1.csv', 'file-2.csv'].map(file => parseFixture(dir, file));
+    const merged = mergeGradebooks(files, noChoices);
+
+    expect(merged.students).toHaveLength(expected.studentCount);
+    expect(merged.warnings.filter(({ code }) => code === 'duplicate-student')).toHaveLength(expected.duplicateWarnings);
+    const quiz = merged.assignments.find(({ name }) => name === 'Quiz 1');
+    const duplicates = files[0].students.filter(
+      ({ canvasId }) => files[1].students.some(student => student.canvasId === canvasId),
+    );
+    const duplicateScores = duplicates.map(student => {
+      expect(merged.students.find(({ canvasId }) => canvasId === student.canvasId)).toEqual(student);
+      return merged.scores.find(({ canvasId, assignmentKey }) =>
+        canvasId === student.canvasId && assignmentKey === quiz?.key,
+      )?.value;
+    });
+    expect(duplicateScores).toEqual(['9', '8']);
+  });
+
+  it('warns about unrelated exports and leaves their assignments separate', () => {
+    const files = [
+      parseFixture('single-section', 'gradebook.csv'),
+      parseFixture('three-sections-matching-ids', 'section-A.csv'),
+    ];
+    const merged = mergeGradebooks(files, noChoices);
+    expect(merged.warnings).toContainEqual({
+      code: 'files-look-like-different-courses', severity: 'warning', params: {},
+    });
+    expect(merged.assignments).toHaveLength(files[0].assignments.length + files[1].assignments.length);
+  });
+});
