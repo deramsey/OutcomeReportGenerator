@@ -11,7 +11,9 @@ from pypdf import PdfReader
 
 def normalize(value):
     text = unicodedata.normalize("NFKC", str(value)).casefold()
-    return re.sub(r"\s*,\s*", ",", " ".join(text.split()))
+    text = " ".join(text.split())
+    text = re.sub(r"(?<=\w)-\s+(?=\w)", "-", text)
+    return re.sub(r"\s*,\s*", ",", text)
 
 
 def text_and_metadata(entry):
@@ -68,9 +70,9 @@ def verify_text(entry, identifiers):
             fields.append("Met" if row["met"] else "Not met")
         expected.append(" ".join(fields))
 
-    missing = sum(normalize(value) not in text for value in expected)
+    missing = [value for value in expected if normalize(value) not in text]
     if missing:
-        raise ValueError(f"{missing} preview text values were missing from the extracted PDF")
+        raise ValueError(f"preview text values were missing from the extracted PDF: {missing!r}")
 
     if report["anonymized"]:
         for label, values in (("page text", [raw_text]), ("metadata", metadata), ("filename", [entry["filename"]])):
