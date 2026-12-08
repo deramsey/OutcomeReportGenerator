@@ -29,6 +29,8 @@ const PAGE = {
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
 const BAR_HEIGHT = 10;
 const SUMMARY_BLOCK_HEIGHT = 110;
+const CLASS_STATS_BLOCK_HEIGHT = 112;
+const RATE_FIGURE_BLOCK_HEIGHT = 62;
 type FontAlias = 'PlexRegular' | 'PlexSemibold' | 'NotoSymbols2';
 
 type AccessibleCell = PDFKit.Mixins.CellOptions & { scope?: 'Column' };
@@ -248,6 +250,79 @@ function addSummary(
   document.y += 14;
 }
 
+function addClassStats(
+  document: PDFKit.PDFDocument,
+  section: PDFKit.PDFStructureElement,
+  report: Report,
+): void {
+  addText(document, section, ui.pdf.classStats.heading, {
+    size: 12,
+    color: COLORS.ink,
+    font: 'PlexSemibold',
+    structure: 'H2',
+  });
+  const top = document.y + 2;
+  const gap = 24;
+  const width = (CONTENT_WIDTH - gap) / 2;
+  const stats = [
+    [ui.pdf.classStats.mean, report.classStats.mean],
+    [ui.pdf.classStats.median, report.classStats.median],
+    [ui.pdf.classStats.high, report.classStats.high],
+    [ui.pdf.classStats.low, report.classStats.low],
+  ] as const;
+
+  stats.forEach(([label, value], index) => {
+    const column = index % 2;
+    const row = Math.floor(index / 2);
+    const x = PAGE.margin + column * (width + gap);
+    const y = top + row * 40;
+    addPositionedText(document, section, label, x, y, width, {
+      size: 10.5,
+      color: COLORS.accent,
+      font: 'PlexSemibold',
+    });
+    addPositionedText(document, section, `${value} / ${report.pointsBasis}`, x, y + 14, width, {
+      size: 18,
+      color: COLORS.ink,
+      font: 'PlexSemibold',
+    });
+  });
+
+  document.y = top + 78;
+  addArtifactRule(document, document.y);
+  document.y += 14;
+}
+
+function addCalculationDetails(
+  document: PDFKit.PDFDocument,
+  section: PDFKit.PDFStructureElement,
+  report: Report,
+): void {
+  addText(document, section, ui.pdf.calculationHeading, {
+    size: 12,
+    color: COLORS.ink,
+    font: 'PlexSemibold',
+    structure: 'H2',
+  });
+
+  const componentNames = report.components.map(({ name }) => name);
+  const visibleNames = componentNames.slice(0, 5);
+  if (componentNames.length > visibleNames.length) {
+    visibleNames.push(ui.pdf.componentsMore(componentNames.length - visibleNames.length));
+  }
+  addText(document, section, `${ui.pdf.componentsLabel}: ${visibleNames.join(', ')}`, {
+    size: 10.5,
+    color: COLORS.muted,
+  });
+
+  if (report.scoreSource === 'total') {
+    addText(document, section, ui.pdf.overridesUsed(report.overridesUsed), {
+      size: 10.5,
+      color: COLORS.muted,
+    });
+  }
+}
+
 function addRateFigure(
   document: PDFKit.PDFDocument,
   section: PDFKit.PDFStructureElement,
@@ -370,11 +445,8 @@ function addStudentTable(
   if (report.showSection) {
     headers.push(headerCell(ui.pdf.columns.section));
   }
-  headers.push(
-    headerCell(ui.pdf.columns.score, 'right'),
-    headerCell(ui.pdf.columns.percent, 'right'),
-    headerCell(ui.pdf.columns.result),
-  );
+  headers.push(headerCell(ui.pdf.columns.score, 'right'), headerCell(ui.pdf.columns.percent, 'right'));
+  if (report.targetEnabled) headers.push(headerCell(ui.pdf.columns.result));
 
   const rows: (string | AccessibleCell)[][] = [headers];
   for (const row of report.rows) {
@@ -382,15 +454,19 @@ function addStudentTable(
     if (report.showSection) {
       cells.push(bodyCell(row.section ?? ''));
     }
-    cells.push(
-      bodyCell(row.score, 'right'),
-      bodyCell(row.percent, 'right'),
-      bodyCell(row.met ? ui.pdf.met : ui.pdf.notMet, 'left', false, !row.met),
-    );
+    cells.push(bodyCell(row.score, 'right'), bodyCell(row.percent, 'right'));
+    if (report.targetEnabled) {
+      cells.push(bodyCell(row.met ? ui.pdf.met : ui.pdf.notMet, 'left', false, !row.met));
+    }
     rows.push(cells);
   }
 
-  const widths = report.showSection ? [204, 104, 64, 78, 74] : [282, 72, 82, 88];
+  let widths: number[];
+  if (report.targetEnabled) {
+    widths = report.showSection ? [204, 104, 64, 78, 74] : [282, 72, 82, 88];
+  } else {
+    widths = report.showSection ? [246, 110, 70, 98] : [320, 92, 112];
+  }
   const tableOptions: AccessibleTableOptions = {
     data: rows,
     columnStyles: widths,
@@ -528,17 +604,27 @@ export async function renderReportTemplate(report: Report): Promise<Blob> {
   addFields(document, section, report);
   document.moveDown(0.1);
 
-  if (document.y + SUMMARY_BLOCK_HEIGHT > document.page.maxY()) {
+  addCalculationDetails(document, section, report);
+  document.moveDown(0.1);
+
+  const topSectionHeight = report.targetEnabled
+    ? SUMMARY_BLOCK_HEIGHT + RATE_FIGURE_BLOCK_HEIGHT
+    : CLASS_STATS_BLOCK_HEIGHT;
+  if (document.y + topSectionHeight > document.page.maxY()) {
     document.addPage();
   }
-  addSummary(document, section, report);
-  addText(document, section, ui.pdf.comparison, {
-    size: 11,
-    color: COLORS.ink,
-    font: 'PlexSemibold',
-    structure: 'H2',
-  });
-  addRateFigure(document, section, report);
+  if (report.targetEnabled) {
+    addSummary(document, section, report);
+    addText(document, section, ui.pdf.comparison, {
+      size: 11,
+      color: COLORS.ink,
+      font: 'PlexSemibold',
+      structure: 'H2',
+    });
+    addRateFigure(document, section, report);
+  } else {
+    addClassStats(document, section, report);
+  }
   document.moveDown(0.15);
 
   addText(document, section, ui.pdf.countingRules, {

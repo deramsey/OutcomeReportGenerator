@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { Report, ReportOptions } from '../../src/shared/types';
 import { calculateReport } from '../../src/core/calculator';
-import { parseFixture } from '../../src/core/fixture-helpers';
+import { parseFixture, readExpected } from '../../src/core/fixture-helpers';
 import { mergeGradebooks } from '../../src/core/merger';
 
 function calculateFixtureReport(
   directory: string,
   files: string[],
-  assignmentName: string,
-  options: Omit<ReportOptions, 'assignmentKey' | 'headerFields'>,
+  assignmentNames: string[],
+  options: Omit<ReportOptions, 'useTotal' | 'assignmentKeys' | 'headerFields'>,
   confirmMatches = false,
+  useTotal = false,
 ): Report {
   const parsed = files.map(file => parseFixture(directory, file));
   const unconfigured = mergeGradebooks(parsed, { confirmedMatches: [], pointsPossible: {} });
@@ -17,46 +18,119 @@ function calculateFixtureReport(
     confirmedMatches: confirmMatches ? unconfigured.proposals.map(({ id }) => id) : [],
     pointsPossible: {},
   });
-  const assignment = merged.assignments.find(({ name }) => name === assignmentName);
-  if (!assignment) throw new Error(`Missing synthetic assignment ${assignmentName}`);
-  const result = calculateReport(merged, { ...options, assignmentKey: assignment.key, headerFields: {} }, '2026-12-07');
+  const assignments = assignmentNames.map(name => {
+    const assignment = merged.assignments.find(({ name: candidate }) => candidate === name);
+    if (!assignment) throw new Error(`Missing synthetic assignment ${name}`);
+    return assignment;
+  });
+  const result = calculateReport(merged, {
+    ...options,
+    useTotal,
+    assignmentKeys: assignments.map(({ key }) => key),
+    headerFields: {},
+  }, '2026-12-07');
   if ('code' in result) throw new Error(`Calculator fixture failed: ${result.code}`);
   return result;
 }
+
+interface CategoriesTotalScenario {
+  name: string;
+  options: Partial<ReportOptions>;
+}
+
+const categoriesScenarios = readExpected<{ scenarios: CategoriesTotalScenario[] }>('categories-total').scenarios;
+const categoriesGradebook = [parseFixture('categories-total', 'gradebook.csv')];
+const categoriesMerged = mergeGradebooks(categoriesGradebook, { confirmedMatches: [], pointsPossible: {} });
+const categoriesDefaults: ReportOptions = {
+  useTotal: false,
+  assignmentKeys: [],
+  targetEnabled: true,
+  targetMode: 'percent',
+  targetValue: '70',
+  targetRate: '70',
+  anonymize: false,
+  blankPolicy: 'exclude',
+  headerFields: {},
+};
+const categoriesReports = categoriesScenarios.map(({ name, options }) => {
+  const result = calculateReport(categoriesMerged, {
+    ...categoriesDefaults,
+    ...options,
+    headerFields: {},
+  }, '2026-12-07');
+  if ('code' in result) throw new Error(`Categories/total fixture failed: ${name} (${result.code})`);
+  return result;
+});
 
 test('renders calculator reports in the browser without external requests', async ({ page }) => {
   const reports = [
     calculateFixtureReport(
       'single-section',
       ['gradebook.csv'],
-      'Essay 1',
-      { targetMode: 'points', targetValue: '21', targetRate: '70', blankPolicy: 'exclude', anonymize: true },
+      ['Essay 1'],
+      {
+        targetEnabled: true,
+        targetMode: 'points',
+        targetValue: '21',
+        targetRate: '70',
+        blankPolicy: 'exclude',
+        anonymize: true,
+      },
     ),
     calculateFixtureReport(
       'three-sections-matching-ids',
       ['section-A.csv', 'section-B.csv', 'section-C.csv'],
-      'Project 1',
-      { targetMode: 'points', targetValue: '35', targetRate: '70', blankPolicy: 'exclude', anonymize: true },
+      ['Project 1'],
+      {
+        targetEnabled: true,
+        targetMode: 'points',
+        targetValue: '35',
+        targetRate: '70',
+        blankPolicy: 'exclude',
+        anonymize: true,
+      },
     ),
     calculateFixtureReport(
       'small-section',
       ['gradebook.csv'],
-      'Project 1',
-      { targetMode: 'points', targetValue: '35', targetRate: '70', blankPolicy: 'exclude', anonymize: false },
+      ['Project 1'],
+      {
+        targetEnabled: true,
+        targetMode: 'points',
+        targetValue: '35',
+        targetRate: '70',
+        blankPolicy: 'exclude',
+        anonymize: false,
+      },
     ),
     calculateFixtureReport(
       'single-section',
       ['gradebook.csv'],
-      '"Design" Review 🖳',
-      { targetMode: 'percent', targetValue: '60', targetRate: '50', blankPolicy: 'exclude', anonymize: true },
+      ['"Design" Review 🖳'],
+      {
+        targetEnabled: true,
+        targetMode: 'percent',
+        targetValue: '60',
+        targetRate: '50',
+        blankPolicy: 'exclude',
+        anonymize: true,
+      },
     ),
     calculateFixtureReport(
       'two-shells-mismatched-ids',
       ['shell-1.csv', 'shell-2.csv'],
-      'Midterm Project',
-      { targetMode: 'percent', targetValue: '70', targetRate: '70', blankPolicy: 'exclude', anonymize: true },
+      ['Midterm Project'],
+      {
+        targetEnabled: true,
+        targetMode: 'percent',
+        targetValue: '70',
+        targetRate: '70',
+        blankPolicy: 'exclude',
+        anonymize: true,
+      },
       true,
     ),
+    ...categoriesReports,
   ];
   const largeReport = {
     ...reports[0],

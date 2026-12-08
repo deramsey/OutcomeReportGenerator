@@ -31,18 +31,41 @@ def verify_text(entry, identifiers):
     raw_text, metadata = text_and_metadata(entry)
     text = normalize(raw_text)
     report = entry["report"]
-    expected = [
-        f'{report["successRateDisplay"]}%',
-        f'({report["met"]} of {report["counted"]} students)',
-        report["targetScoreText"],
-        report["resultText"],
-        report["countingRulesText"],
-    ]
+    expected = ["How this score was calculated", report["countingRulesText"]]
+    expected.extend(component["name"] for component in report["components"][:5])
+    if len(report["components"]) > 5:
+        expected.append(f'and {len(report["components"]) - 5} more')
+
+    if report["scoreSource"] == "total":
+        expected.extend(["override", str(report["overridesUsed"])])
+
+    if report["targetEnabled"]:
+        expected.extend([
+            report["successRateText"],
+            report["targetScoreText"],
+            report["resultText"],
+        ])
+    else:
+        expected.append("Class statistics")
+        expected.extend(
+            f'{report["classStats"][stat]} / {report["pointsBasis"]}'
+            for stat in ("mean", "median", "high", "low")
+        )
+        for forbidden in ("Target score", "Class success rate", "Success rate against target"):
+            if normalize(forbidden) in text:
+                raise ValueError(f'target-off report unexpectedly contains "{forbidden}"')
+        if re.search(r"(?<!\w)result(?!\w)", text):
+            raise ValueError('target-off report unexpectedly contains a "Result" column')
+        if re.search(r"(?<!\w)(?:not met|met)(?!\w)", text):
+            raise ValueError("target-off report unexpectedly contains a met/not-met value")
+
     for row in report["rows"]:
         fields = [row["label"]]
         if report["showSection"] and row["section"] is not None:
             fields.append(row["section"])
-        fields.extend([row["score"], row["percent"], "Met" if row["met"] else "Not met"])
+        fields.extend([row["score"], row["percent"]])
+        if report["targetEnabled"]:
+            fields.append("Met" if row["met"] else "Not met")
         expected.append(" ".join(fields))
 
     missing = sum(normalize(value) not in text for value in expected)
