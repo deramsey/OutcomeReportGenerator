@@ -197,6 +197,11 @@ export const ui = {
     notMet: 'Not met',
     sourceFiles: (names: string) => `Source: ${names}`,
     barAlt: (rate: string, target: string) => `Bar from 0 to 100 percent filled to ${rate} percent, with a marker at the target of ${target} percent.`,
+    calculationHeading: 'How this score was calculated',
+    componentsLabel: 'Included items',
+    componentsMore: (n: number) => `and ${n} more`,
+    overridesUsed: (n: number) => `${n} ${n === 1 ? 'student uses' : 'students use'} an Override Score in place of the Current Score.`,
+    classStats: { heading: 'Class statistics', mean: 'Average', median: 'Median', high: 'Highest', low: 'Lowest' },
     language: 'en-US',
   },
 
