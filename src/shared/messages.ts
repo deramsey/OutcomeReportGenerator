@@ -21,7 +21,7 @@ const catalog: Record<string, (p: P) => string> = {
   'test-student-excluded': (p) => `The Canvas "Test Student" in "${s(p.fileName)}" was left out of the class. No action needed.`,
   'non-numeric-scores': (p) => `${s(p.count)} ${plural(p.count, 'score', 'scores')} in "${s(p.assignment)}" ${plural(p.count, 'is', 'are')} text instead of a number (for example "complete"), so ${plural(p.count, 'it was', 'they were')} not counted. If this assignment is pass/fail, it cannot be scored here; use a points-based version.`,
   'duplicate-student': (p) => `${s(p.student)} appears in more than one file (${s(p.fileNames)}). They are counted once, using the first score that is not blank. Check that you added the right files.`,
-  'files-look-like-different-courses': () => 'None of the assignments in these files match, so they look like different courses. Remove the files that are not part of this course, or continue if you are sure.',
+  'files-look-like-different-courses': (p) => `"${s(p.fileName)}" has no assignments in common with the other files, so it looks like a different course. Remove it if it does not belong, or continue if you are sure.`,
   'name-match-proposal': (p) => `"${s(p.name)}" appears in different sections with different Canvas IDs but the same points (${s(p.pointsPossible)}). Confirm that these are the same assignment, or keep them separate.`,
   'points-conflict': (p) => `"${s(p.name)}" has different points possible in different files (${s(p.values)}). Choose which value to use before you continue.`,
 
