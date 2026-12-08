@@ -262,3 +262,10 @@ Risks
 | Pass/fail or complete/incomplete assignments export as text | Assignment cannot be scored | Count text values as non-numeric, report the count, and tell the user the assignment needs a points-based version |
 | Expected outcome format differs from the default layout | Rework late in the build | No sample exists, so Developer 2 designs the layout with a design skill before step 8 and keeps it in one template; the PM reviews it, and any real sample that turns up is compared in step 14 |
 | Real student exports are committed to git or shared by mistake | Privacy breach | CSVs are git-ignored by pattern and by folder; only synthetic fixtures are committed; the PM checks every branch before merge |
+
+## Round 2 changes (after initial testing; supersede earlier statements above)
+- Step 2 lets the user tick several assignments or grading categories; with 2+ the report uses each student's average percent (rules in `src/shared/types.ts`, above `ReportComponent`).
+- Grading categories use the "<Group> Current Score" column. A switch turns item selection off and reports the course total grade (Override Score where numeric, otherwise Current Score). Letter grades and Unposted/Final columns are not used.
+- Anonymize now defaults to OFF (names shown). A "Use a target score" switch defaults to ON; when off, the report shows scores and class statistics (average, median, highest, lowest) with no success rate or met/not-met result.
+- Verified by `fixtures/categories-total/` (5 hand-computed scenarios), 104 unit tests, 9 Playwright tests, and veraPDF PDF/UA-1 on 31 PDFs.
+- The .docx has not been updated for these changes yet.
