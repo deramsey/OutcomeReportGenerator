@@ -3,8 +3,8 @@ import type { ParseGradebook } from '../shared/modules';
 import type { Assignment, Score, Student } from '../shared/types';
 import type { ParseFailure, ParserWarning } from './codes';
 import { decimalLiteral } from './decimal-literal';
+import { maxGradebookBytes } from './parser-limits';
 
-const maxBytes = 25 * 1024 * 1024;
 const assignmentSuffix = /\s*\((\d+)\)$/u;
 
 function fail(error: ParseFailure): never {
@@ -12,8 +12,8 @@ function fail(error: ParseFailure): never {
 }
 
 function decode(fileName: string, bytes: ArrayBuffer): string {
-  if (bytes.byteLength > maxBytes) {
-    fail({ code: 'too-large', params: { fileName, maxBytes } });
+  if (bytes.byteLength > maxGradebookBytes) {
+    fail({ code: 'too-large', params: { fileName, maxBytes: maxGradebookBytes } });
   }
 
   let csv: string;

@@ -1,4 +1,9 @@
 import Decimal from 'decimal.js';
+import { calculateReport } from '../core/calculator';
+import { decimalLiteral } from '../core/decimal-literal';
+import { mergeGradebooks } from '../core/merger';
+import { maxGradebookBytes } from '../core/parser-limits';
+import { createSession, type SessionClock } from '../session/session';
 import type {
   AppWarning,
   Assignment,
@@ -13,6 +18,7 @@ import type {
   TargetMode,
 } from '../shared/types';
 import type { CalculateReport, MergeGradebooks, RenderPdf, Session } from '../shared/modules';
+import { parseInWorker } from './worker-parser';
 
 const MAX_FILES = 10;
 
@@ -46,7 +52,7 @@ export interface ReportController {
 }
 
 export interface ControllerServices {
-  parseGradebook: (fileName: string, bytes: ArrayBuffer) => Promise<ParsedGradebook>;
+  parseGradebook: (fileName: string, bytes: ArrayBuffer, signal?: AbortSignal) => Promise<ParsedGradebook>;
   mergeGradebooks: MergeGradebooks;
   calculateReport: CalculateReport;
   renderPdf: RenderPdf;
@@ -64,7 +70,7 @@ const emptyChoices = (): MergeChoices => ({ confirmedMatches: [], pointsPossible
 
 function parseDecimal(value: string): Decimal | null {
   const trimmed = value.trim();
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) {
+  if (!decimalLiteral.test(trimmed)) {
     return null;
   }
 
@@ -96,7 +102,18 @@ function getAssignment(merged: MergedClass | null, assignmentKey: string): Assig
   return merged?.assignments.find((assignment) => assignment.key === assignmentKey);
 }
 
-export function createReportController(services: ControllerServices): ReportController {
+export function createController(clock?: SessionClock): ReportController {
+  const session = createSession(clock);
+  return createReportController({
+    parseGradebook: parseInWorker,
+    mergeGradebooks,
+    calculateReport,
+    renderPdf: async report => (await import('../pdf/renderer')).renderPdf(report),
+    session,
+  }, session.touch);
+}
+
+export function createReportController(services: ControllerServices, touch: () => void = () => undefined): ReportController {
   let state: ControllerSnapshot = {
     status: 'idle',
     sessionExpired: false,
@@ -107,6 +124,14 @@ export function createReportController(services: ControllerServices): ReportCont
   const listeners = new Set<(snapshot: ControllerSnapshot) => void>();
   let operationEpoch = 0;
   let addQueue: Promise<void> = Promise.resolve();
+  let readCancellation = new AbortController();
+
+  const cancelPending = (): void => {
+    operationEpoch += 1;
+    addQueue = Promise.resolve();
+    readCancellation.abort();
+    readCancellation = new AbortController();
+  };
 
   const snapshot = (): ControllerSnapshot => ({
     ...state,
@@ -134,6 +159,7 @@ export function createReportController(services: ControllerServices): ReportCont
   };
 
   const buildPreview = (options: ReportOptions): Report | CalcError => {
+    touch();
     const current = services.session.get();
     if (!current || !state.merged) {
       return { code: 'unknown-assignment', params: { assignmentKey: options.assignmentKey } };
@@ -142,7 +168,7 @@ export function createReportController(services: ControllerServices): ReportCont
   };
 
   services.session.onExpire(() => {
-    operationEpoch += 1;
+    cancelPending();
     publish({
       status: 'idle',
       sessionExpired: true,
@@ -158,37 +184,45 @@ export function createReportController(services: ControllerServices): ReportCont
   }
 
   return {
-    getState: snapshot,
+    getState() {
+      touch();
+      return snapshot();
+    },
 
     subscribe(listener) {
+      touch();
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+        touch();
+      };
     },
 
     addFiles(files) {
+      touch();
       const requestedFiles = [...files];
       if (state.sessionExpired) {
         publish({ ...state, sessionExpired: false });
       }
       const epoch = operationEpoch;
+      const { signal } = readCancellation;
       const task = addQueue.then(async () => {
         if (epoch !== operationEpoch || requestedFiles.length === 0) {
           return;
         }
 
-        const current = services.session.get();
-        const parsed = current ? [...current.parsed] : [];
-        const choices = current?.choices ?? emptyChoices();
+        const initialCount = services.session.get()?.parsed.length ?? 0;
+        if (epoch !== operationEpoch) return;
         const errors: ControllerSnapshot['parseErrors'] = [];
-        let next: ControllerSnapshot = {
+        publish({
           ...state,
           status: 'reading',
           sessionExpired: false,
           parseErrors: [],
-        };
-        publish(next);
+        });
+        if (epoch !== operationEpoch) return;
 
-        if (parsed.length + requestedFiles.length > MAX_FILES) {
+        if (initialCount + requestedFiles.length > MAX_FILES) {
           errors.push({
             fileName: '',
             error: { code: 'too-many-files', params: { max: MAX_FILES } },
@@ -197,11 +231,9 @@ export function createReportController(services: ControllerServices): ReportCont
           return;
         }
 
-        const names = new Set(parsed.map((gradebook) => gradebook.fileName));
         for (const file of requestedFiles) {
-          if (epoch !== operationEpoch) {
-            return;
-          }
+          const duplicate = services.session.get()?.parsed.some(gradebook => gradebook.fileName === file.name);
+          if (epoch !== operationEpoch) return;
 
           if (!/\.csv$/i.test(file.name)) {
             errors.push({
@@ -212,7 +244,7 @@ export function createReportController(services: ControllerServices): ReportCont
             continue;
           }
 
-          if (names.has(file.name)) {
+          if (duplicate) {
             errors.push({
               fileName: file.name,
               error: { code: 'duplicate-file', params: { fileName: file.name } },
@@ -221,13 +253,17 @@ export function createReportController(services: ControllerServices): ReportCont
             continue;
           }
 
-          names.add(file.name);
           try {
-            const gradebook = await services.parseGradebook(file.name, await file.arrayBuffer());
-            if (epoch !== operationEpoch) {
-              return;
+            if (file.size > maxGradebookBytes) {
+              throw { code: 'too-large', params: { fileName: file.name, maxBytes: maxGradebookBytes } } satisfies ParseError;
             }
-            parsed.push(gradebook);
+            const bytes = await file.arrayBuffer();
+            if (signal.aborted) return;
+            const gradebook = await services.parseGradebook(file.name, bytes, signal);
+            const latest = services.session.get();
+            if (epoch !== operationEpoch) return;
+            const parsed = [...(latest?.parsed ?? []), gradebook];
+            const choices = latest?.choices ?? emptyChoices();
             services.session.set({ parsed, choices });
             refreshMerged(parsed, choices);
           } catch (error) {
@@ -244,8 +280,7 @@ export function createReportController(services: ControllerServices): ReportCont
           }
         }
 
-        next = { ...state, status: 'idle', parseErrors: errors };
-        publish(next);
+        if (epoch === operationEpoch) publish({ ...state, status: 'idle', parseErrors: errors });
       });
 
       addQueue = task.then(
@@ -256,6 +291,7 @@ export function createReportController(services: ControllerServices): ReportCont
     },
 
     removeFile(fileName) {
+      touch();
       const current = services.session.get();
       if (!current) {
         publish({
@@ -282,6 +318,7 @@ export function createReportController(services: ControllerServices): ReportCont
     },
 
     confirmChoices(choices) {
+      touch();
       const current = services.session.get();
       if (!current) {
         return;
@@ -291,57 +328,61 @@ export function createReportController(services: ControllerServices): ReportCont
     },
 
     listAssignments() {
+      touch();
       const merged = state.merged;
       if (!merged) {
         return [];
       }
 
+      const scoredByAssignment = new Map<string, Set<string>>();
+      for (const score of merged.scores) {
+        if (score.status !== 'scored') continue;
+        let students = scoredByAssignment.get(score.assignmentKey);
+        if (!students) {
+          students = new Set();
+          scoredByAssignment.set(score.assignmentKey, students);
+        }
+        students.add(score.canvasId);
+      }
       return merged.assignments.map((assignment) => ({
         key: assignment.key,
         name: assignment.name,
         pointsPossible: assignment.pointsPossible,
-        scoredCount: new Set(
-          merged.scores
-            .filter((score) => score.assignmentKey === assignment.key && score.status === 'scored')
-            .map((score) => score.canvasId),
-        ).size,
+        scoredCount: scoredByAssignment.get(assignment.key)?.size ?? 0,
       }));
     },
 
     targetEquivalent(assignmentKey, mode, value) {
+      touch();
       const possibleValue = getAssignment(state.merged, assignmentKey)?.pointsPossible;
       const target = parseDecimal(value);
       const possible = possibleValue === null || possibleValue === undefined ? null : parseDecimal(possibleValue);
-      if (!target || !possible) {
+      if (!target || !possible || possible.lte(0)) {
         return null;
       }
 
       if (mode === 'points') {
-        return possible.isZero() ? null : target.div(possible).times(100).toString();
+        return target.times(100).div(possible).toString();
       }
-      return possible.times(target).div(100).toString();
+      const ExactDecimal = Decimal.clone({ precision: Math.max(40, possible.sd() + target.sd()) });
+      return new ExactDecimal(possible).times(target).div(100).toString();
     },
 
     checkTarget(options) {
+      touch();
       const warnings: AppWarning[] = [];
       const assignment = getAssignment(state.merged, options.assignmentKey);
       const possible = assignment?.pointsPossible == null ? null : parseDecimal(assignment.pointsPossible);
       const target = parseDecimal(options.targetValue);
-      const targetPoints = target
-        ? options.targetMode === 'points' || !possible
-          ? target
-          : possible.times(target).div(100)
-        : null;
-
-      if (targetPoints?.isNegative()) {
+      if (target?.lt(0)) {
         warnings.push(makeWarning('target-below-zero'));
       }
-      if (targetPoints && possible && targetPoints.greaterThan(possible)) {
+      if (target && possible?.gt(0) && target.gt(options.targetMode === 'points' ? possible : 100)) {
         warnings.push(makeWarning('target-above-possible', { pointsPossible: assignment?.pointsPossible ?? '' }));
       }
 
       const rate = parseDecimal(options.targetRate);
-      if (!rate || rate.isNegative() || rate.greaterThan(100)) {
+      if (!rate || rate.lt(0) || rate.gt(100)) {
         warnings.push(makeWarning('rate-out-of-range'));
       }
       return warnings;
@@ -355,7 +396,10 @@ export function createReportController(services: ControllerServices): ReportCont
         throw new ReportCalculationError(report);
       }
 
+      const epoch = operationEpoch;
       const blob = await services.renderPdf(report);
+      services.session.get();
+      if (epoch !== operationEpoch) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -370,7 +414,8 @@ export function createReportController(services: ControllerServices): ReportCont
     },
 
     startOver() {
-      operationEpoch += 1;
+      touch();
+      cancelPending();
       services.session.clear();
       publish({
         status: 'idle',
