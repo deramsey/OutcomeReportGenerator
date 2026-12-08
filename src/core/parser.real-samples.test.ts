@@ -30,9 +30,9 @@ it.skipIf(!directory)('checks gradebook structure on local Canvas exports', () =
       expect(errors.length).toBe(0);
       expect(idColumn >= 0 && studentColumn >= 0).toBe(true);
       expect(assignmentCount).toBeGreaterThan(0);
-      expect(parsed.assignments.length).toBe(assignmentCount);
+      expect(parsed.assignments.filter(item => item.kind === 'assignment').length).toBe(assignmentCount);
       expect(parsed.students.length).toBe(studentCount);
-      expect(parsed.scores.length).toBe(studentCount * assignmentCount);
+      expect(parsed.scores.length).toBe(studentCount * parsed.assignments.length);
     } catch {
       // Discard parser, filesystem, and assertion details from local exports.
       throw new Error('A local Canvas export failed the structure check');
