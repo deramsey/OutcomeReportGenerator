@@ -109,7 +109,8 @@ describe('mergeGradebooks', () => {
       .toEqual(files.map(({ fileName }) => ({
         code: 'files-look-like-different-courses', severity: 'warning', params: { fileName },
       })));
-    expect(merged.assignments).toHaveLength(files[0].assignments.length + files[1].assignments.length);
+    const assignments = files.flatMap(file => file.assignments.filter(item => item.kind === 'assignment'));
+    expect(merged.assignments.filter(item => item.kind === 'assignment')).toHaveLength(assignments.length);
   });
 
   it('names only the isolated file when other uploads share assignments', () => {
@@ -135,5 +136,34 @@ describe('mergeGradebooks', () => {
     const confirmed = mergeGradebooks(files, { ...noChoices, confirmedMatches: [pending.proposals[0].id] });
     expect(confirmed.warnings.some(({ code }) => code === 'files-look-like-different-courses')).toBe(false);
     expect(confirmed.assignments).toHaveLength(1);
+  });
+
+  it('merges category and total keys across sections and leaves absent category cells absent', () => {
+    const sectionA = parseFixture('categories-total', 'gradebook.csv');
+    const sectionB = structuredClone(sectionA);
+    sectionB.fileName = 'section-b.csv';
+    sectionA.students = sectionA.students.slice(0, 3);
+    sectionB.students = sectionB.students.slice(3).map(student => ({ ...student, section: 'SYN-H', sourceFile: sectionB.fileName }));
+    sectionB.sections = ['SYN-H'];
+    for (const section of [sectionA, sectionB]) {
+      section.scores = section.scores.filter(score => section.students.some(student => student.canvasId === score.canvasId));
+      section.assignments = section.assignments.map(item => ({
+        ...item, sourceColumns: item.sourceColumns.map(column => ({ ...column, file: section.fileName })),
+      }));
+    }
+    const both = mergeGradebooks([sectionA, sectionB], noChoices);
+    expect(both.proposals).toEqual([]);
+    expect(both.assignments.filter(item => item.kind === 'category')).toMatchObject([
+      { key: 'category:Labs', sourceColumns: [{ file: sectionA.fileName }, { file: sectionB.fileName }] },
+    ]);
+    expect(both.assignments.filter(item => item.kind === 'total')).toHaveLength(1);
+    expect(both.scores.filter(score => score.assignmentKey === 'category:Labs')).toHaveLength(6);
+    expect(both.scores.filter(score => score.assignmentKey === 'total' && score.usedOverride)).toHaveLength(2);
+
+    sectionB.assignments = sectionB.assignments.filter(item => item.kind !== 'category');
+    sectionB.scores = sectionB.scores.filter(score => score.assignmentKey !== 'category:Labs');
+    const missing = mergeGradebooks([sectionA, sectionB], noChoices);
+    expect(missing.students).toHaveLength(6);
+    expect(missing.scores.filter(score => score.assignmentKey === 'category:Labs')).toHaveLength(3);
   });
 });

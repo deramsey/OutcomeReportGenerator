@@ -31,7 +31,7 @@ describe('parseGradebook Canvas exports', () => {
     const gradebook = parseGradebook(file, fixtureBytes(`single-section/${file}`));
     expect(gradebook.students).toHaveLength(expected.studentCount);
     expect(gradebook.sections).toEqual(expected.sections);
-    expect(gradebook.assignments.map(({ name, canvasId, pointsPossible }) => ({
+    expect(gradebook.assignments.filter(({ kind }) => kind === 'assignment').map(({ name, canvasId, pointsPossible }) => ({
       name, canvasId, pointsPossible,
     }))).toEqual(expected.assignments);
     for (const summary of expected.notAssignments) {
@@ -84,7 +84,7 @@ describe('parseGradebook Canvas exports', () => {
     data[0][5] = `   (${id})`;
     const bytes = new TextEncoder().encode(Papa.unparse(data)).buffer;
     const gradebook = parseGradebook(fileName, bytes);
-    expect(gradebook.assignments.map(({ canvasId }) => canvasId)).toEqual(
+    expect(gradebook.assignments.filter(({ kind }) => kind === 'assignment').map(({ canvasId }) => canvasId)).toEqual(
       expected.assignments.slice(1).map(({ canvasId }) => canvasId),
     );
   });
@@ -97,6 +97,44 @@ describe('parseGradebook Canvas exports', () => {
     expect(() => parseGradebook(fileName, bytes)).toThrow(
       expect.objectContaining({ code: 'not-a-gradebook', params: { fileName } }),
     );
+  });
+
+  it('reads only the expected assignment, category, and total columns', () => {
+    const { parse } = JSON.parse(readFileSync(new URL('categories-total/expected.json', fixtures), 'utf8'));
+    const gradebook = parseGradebook(fileName, fixtureBytes('categories-total/gradebook.csv'));
+    expect(gradebook.students).toHaveLength(parse.students);
+    expect(gradebook.assignments.map(({ key }) => key)).toEqual(parse.keys);
+    expect(gradebook.assignments.map(({ name, kind }) => kind === 'total' ? 'Total' : name)).toEqual(parse.assignmentsOffered);
+    expect(gradebook.assignments).toMatchObject([
+      { key: '3001', kind: 'assignment', pointsPossible: '10' },
+      { key: '3002', kind: 'assignment', pointsPossible: '20' },
+      { key: 'category:Labs', kind: 'category', canvasId: '', pointsPossible: '100' },
+      { key: 'total', kind: 'total', canvasId: '', name: 'Course total grade', pointsPossible: '100' },
+    ]);
+    expect(gradebook.scores.filter(({ assignmentKey }) => assignmentKey === 'total')).toMatchObject([
+      { value: '95', rawText: '95', usedOverride: true },
+      { value: '72.5', rawText: '72.5', usedOverride: false },
+      { value: '68', usedOverride: false },
+      { value: '90', usedOverride: false },
+      { value: null, status: 'blank', usedOverride: false },
+      { value: '70', rawText: '70', usedOverride: true },
+    ]);
+  });
+
+  it('prefers every numeric override and falls back for an invalid override', () => {
+    const csv = new TextDecoder().decode(fixtureBytes('categories-total/gradebook.csv'));
+    const { data } = Papa.parse<string[]>(csv, { skipEmptyLines: true });
+    const override = data[0].indexOf('Override Score');
+    for (const row of data.slice(3)) row[override] = '0';
+    const overrideGradebook = parseGradebook(fileName, new TextEncoder().encode(Papa.unparse(data)).buffer);
+    const totalScores = overrideGradebook.scores.filter(({ assignmentKey }) => assignmentKey === 'total');
+    expect(totalScores).toHaveLength(6);
+    expect(totalScores.every(({ value, usedOverride }) => value === '0' && usedOverride === true)).toBe(true);
+    data[3][override] = 'A';
+    const fallback = parseGradebook(fileName, new TextEncoder().encode(Papa.unparse(data)).buffer);
+    expect(fallback.scores.find(({ assignmentKey }) => assignmentKey === 'total')).toMatchObject({
+      value: '80', usedOverride: false,
+    });
   });
 });
 

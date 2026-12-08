@@ -33,6 +33,13 @@ const catalog: Record<string, (p: P) => string> = {
   'target-below-zero': () => 'The target score is below 0. That is allowed, but check that it is what you meant.',
   'target-above-possible': (p) => `The target score is above the points possible (${s(p.pointsPossible)}). That is allowed for extra credit, but check that it is what you meant.`,
   'rate-out-of-range': () => 'The target success rate must be between 0 and 100.',
+  'report-course-total': () => 'Course total grade',
+  'report-average-title': p => `Average of ${s(p.count)} items`,
+  'report-class-average': p => `Class average: ${s(p.percent)}% (${s(p.count)} ${plural(p.count ?? 0, 'student', 'students')})`,
+  'report-counting-exclude': p => `Blank scores are not counted. Left out: ${s(p.excused)} excused, ${s(p.blank)} blank, ${s(p.nonNumeric)} non-numeric.`,
+  'report-counting-zero': p => `Blank scores are counted as 0 (${s(p.blank)} blank). Left out: ${s(p.excused)} excused, ${s(p.nonNumeric)} non-numeric.`,
+  'report-average-counting-exclude': p => `Blank scores are left out of each student’s average. Students with no usable scores: ${s(p.excused)} excused, ${s(p.blank)} blank, ${s(p.nonNumeric)} non-numeric.`,
+  'report-average-counting-zero': p => `Blank scores count as 0 in each student’s average. Students with no usable scores: ${s(p.excused)} excused, ${s(p.blank)} blank, ${s(p.nonNumeric)} non-numeric.`,
 
   // ---- general ----
   'unexpected': () => 'Something went wrong while reading this file. Nothing was uploaded anywhere. Try the file again, or start over.',

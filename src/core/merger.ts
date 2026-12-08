@@ -10,14 +10,15 @@ interface AssignmentMember {
   file: ParsedGradebook;
 }
 
-function collectByCanvasId(parsed: ParsedGradebook[]): AssignmentMember[][] {
+function collectByAssignment(parsed: ParsedGradebook[]): AssignmentMember[][] {
   const byId = new Map<string, AssignmentMember[]>();
   for (const file of parsed) {
     for (const assignment of file.assignments) {
       const member = { assignment, file };
-      const members = byId.get(assignment.canvasId);
+      const key = assignment.kind === 'assignment' ? assignment.canvasId : assignment.key;
+      const members = byId.get(key);
       if (members) members.push(member);
-      else byId.set(assignment.canvasId, [member]);
+      else byId.set(key, [member]);
     }
   }
   return [...byId.values()];
@@ -38,6 +39,7 @@ function distinctPoints(members: AssignmentMember[]): PointsConflict['options'] 
 function nameMatchCandidates(groups: AssignmentMember[][]): AssignmentMember[][][] {
   const byNameAndPoints = new Map<string, AssignmentMember[][]>();
   for (const group of groups) {
+    if (group[0].assignment.kind !== 'assignment') continue;
     const points = distinctPoints(group);
     if (points.length !== 1) continue;
     const name = group[0].assignment.name.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
@@ -77,8 +79,8 @@ function selectPoints(
 }
 
 function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warnings: MergerWarning[]) {
-  const byCanvasId = collectByCanvasId(parsed);
-  const candidates = nameMatchCandidates(byCanvasId);
+  const groupsByAssignment = collectByAssignment(parsed);
+  const candidates = nameMatchCandidates(groupsByAssignment);
   const proposals: NameMatchProposal[] = [];
   const conflicts: PointsConflict[] = [];
   const confirmed = new Map<AssignmentMember[], { key: string; members: AssignmentMember[] }>();
@@ -103,13 +105,14 @@ function mergeAssignments(parsed: ParsedGradebook[], choices: MergeChoices, warn
   for (const file of parsed) keysByFile.set(file, new Map());
   const matchedFiles = new Set<ParsedGradebook>();
   const assignments: Assignment[] = [];
-  for (const group of byCanvasId) {
+  for (const group of groupsByAssignment) {
     const match = confirmed.get(group);
     if (match && match.members[0] !== group[0]) continue;
     const members = match?.members ?? group;
     const first = group[0].assignment;
     const key = match?.key ?? first.key;
-    const shared = members.some(({ file }) => file !== members[0].file);
+    // The same total or group label can appear in unrelated course exports.
+    const shared = first.kind === 'assignment' && members.some(({ file }) => file !== members[0].file);
     for (const { assignment, file } of members) {
       keysByFile.get(file)?.set(assignment.key, key);
       if (shared) matchedFiles.add(file);

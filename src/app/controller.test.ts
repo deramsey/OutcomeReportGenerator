@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MergeChoices, MergedClass, ParsedGradebook } from '../shared/types';
 import type { Session } from '../shared/modules';
-import { createReportController, type ControllerServices } from './controller';
+import { createDefaultReportOptions, createReportController, type ControllerServices } from './controller';
 import { createStubController } from './stubs';
 
 function makeFile(name: string): File {
@@ -17,6 +17,7 @@ function createHarness() {
   let expire: (() => void) | undefined;
   const assignment = {
     key: 'essay',
+    kind: 'assignment' as const,
     canvasId: '1001',
     name: 'Essay',
     pointsPossible: '20',
@@ -111,12 +112,13 @@ describe('report controller', () => {
     const { controller } = createHarness();
     await controller.addFiles([makeFile('grades.csv')]);
 
-    expect(controller.targetEquivalent('essay', 'points', '5')).toBe('25');
-    expect(controller.targetEquivalent('essay', 'percent', '5')).toBe('1');
+    const options = { ...createDefaultReportOptions(), assignmentKeys: ['essay'] };
+    expect(controller.targetEquivalent(options, 'points', '5')).toBe('25');
+    expect(controller.targetEquivalent(options, 'percent', '5')).toBe('1');
     expect(
       controller
         .checkTarget({
-          assignmentKey: 'essay',
+          ...options,
           targetMode: 'points',
           targetValue: '21',
           targetRate: '101',
@@ -151,7 +153,8 @@ describe('report controller', () => {
     const [assignment] = controller.listAssignments();
     expect(assignment.scoredCount).toBe(37);
     expect(controller.preview({
-      assignmentKey: assignment.key,
+      ...createDefaultReportOptions(),
+      assignmentKeys: [assignment.key],
       targetMode: 'points',
       targetValue: '25',
       targetRate: '80',

@@ -9,7 +9,7 @@ import { mergeGradebooks } from './merger';
 interface FixtureScenario {
   id: string;
   assignment: string;
-  options: Omit<ReportOptions, 'assignmentKey' | 'headerFields'>;
+  options: Omit<ReportOptions, 'assignmentKeys' | 'useTotal' | 'targetEnabled' | 'headerFields'>;
   expect: Partial<Report> & {
     error?: CalcError['code'];
     anonymizedScoresInOrder?: string[];
@@ -50,7 +50,7 @@ describe('calculateReport fixture scenarios', () => {
       const assignment = merged.assignments.find(({ name }) => name === scenario.assignment);
       if (!assignment) throw new Error('Synthetic fixture is missing the assignment');
       const result = calculateReport(merged, {
-        ...scenario.options, assignmentKey: assignment.key, headerFields: {},
+        ...scenario.options, useTotal: false, assignmentKeys: [assignment.key], targetEnabled: true, headerFields: {},
       }, today);
       const { error, anonymizedScoresInOrder, namedLastNamesInOrder, ...expected } = scenario.expect;
       if (error) {
@@ -85,7 +85,9 @@ function singleSection() {
 }
 
 const essayOptions: ReportOptions = {
-  assignmentKey: '1001',
+  useTotal: false,
+  assignmentKeys: ['1001'],
+  targetEnabled: true,
   targetMode: 'points',
   targetValue: '21',
   targetRate: '70',
@@ -98,7 +100,7 @@ describe('calculateReport boundaries', () => {
   it('preserves exact percent targets beyond the default Decimal precision', () => {
     const cls = singleSection();
     cls.assignments[0].pointsPossible = '0.3000000000000000000000000003';
-    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKey).slice(0, 2);
+    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKeys[0]).slice(0, 2);
     const [equal, below] = cls.scores;
     equal.value = '0.21000000000000000000000000021';
     below.value = '0.21000000000000000000000000020';
@@ -136,7 +138,7 @@ describe('calculateReport boundaries', () => {
     for (const score of cls.scores) {
       if (score.assignmentKey === assignment.key) score.value = '35';
     }
-    const report = calculateReport(cls, { ...essayOptions, assignmentKey: assignment.key, targetValue: '35' }, today);
+    const report = calculateReport(cls, { ...essayOptions, assignmentKeys: [assignment.key], targetValue: '35' }, today);
     if ('code' in report) throw new Error('Fixture did not produce a report');
     expect(report.showSection).toBe(true);
     expect(report.rows.map(({ section }) => section)).toEqual(cls.students.map(({ section }) => section));
@@ -151,7 +153,7 @@ describe('calculateReport boundaries', () => {
     const zeroSection = cls.files[1].sections[0];
     const excluded = new Set(cls.students.filter(student => student.section === zeroSection).map(student => student.canvasId));
     cls.scores = cls.scores.filter(score => !excluded.has(score.canvasId));
-    const report = calculateReport(cls, { ...essayOptions, assignmentKey: assignment.key }, today);
+    const report = calculateReport(cls, { ...essayOptions, assignmentKeys: [assignment.key] }, today);
     if ('code' in report) throw new Error('Fixture did not produce a report');
     expect(report.showSection).toBe(false);
     expect(report.rows.every(row => row.section === null)).toBe(true);
@@ -174,7 +176,7 @@ describe('calculateReport boundaries', () => {
   it('uses singular units for one possible point, counted student, or point of difference', () => {
     const cls = singleSection();
     cls.assignments[0].pointsPossible = '1';
-    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKey).slice(0, 1);
+    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKeys[0]).slice(0, 1);
     cls.scores[0].value = '1';
     expect(calculateReport(cls, { ...essayOptions, targetValue: '1', targetRate: '99' }, today)).toMatchObject({
       targetScoreText: 'Target score: 1 of 1 point (100%)',
@@ -190,7 +192,7 @@ describe('calculateReport boundaries', () => {
   it('uses plain decimal strings for scores, targets, points possible, and rates', () => {
     const cls = singleSection();
     cls.assignments[0].pointsPossible = '1e+21';
-    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKey).slice(0, 2);
+    cls.scores = cls.scores.filter(score => score.assignmentKey === essayOptions.assignmentKeys[0]).slice(0, 2);
     cls.scores[0].value = '1e+21';
     cls.scores[1].value = '1e-8';
     const options = { ...essayOptions, targetValue: '1e-8', targetRate: '1e-8' };
