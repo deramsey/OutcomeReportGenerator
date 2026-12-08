@@ -2,14 +2,15 @@ import { readFileSync } from 'node:fs';
 import { URL as FileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Report, ReportOptions } from '../shared/types';
-import { createController } from './controller';
+import { createController, createDefaultReportOptions } from './controller';
 
 const { renderPdf } = vi.hoisted(() => ({ renderPdf: vi.fn<(report: Report) => Promise<Blob>>() }));
 vi.mock('../pdf/renderer', () => ({ renderPdf }));
 
 const idleMs = 30 * 60 * 1000;
 const defaultOptions: ReportOptions = {
-  assignmentKey: '1001',
+  ...createDefaultReportOptions(),
+  assignmentKeys: ['1001'],
   targetMode: 'points',
   targetValue: '21',
   targetRate: '70',
@@ -49,7 +50,7 @@ describe('real report controller', () => {
     await controller.addFiles([fixture('single-section', 'gradebook.csv')]);
     expect(controller.getState().files).toMatchObject([{ studentCount: 12, excludedTestStudent: true }]);
     expect(controller.listAssignments()).toContainEqual({
-      key: '1001', name: 'Essay 1', pointsPossible: '30', scoredCount: 8,
+      key: '1001', kind: 'assignment', name: 'Essay 1', pointsPossible: '30', scoredCount: 8,
     });
     const report = controller.preview(defaultOptions);
     expect(report).toMatchObject({ counted: 8, met: 5, successRateDisplay: '62.5', anonymized: true });
@@ -80,7 +81,7 @@ describe('real report controller', () => {
     const assignment = controller.listAssignments().find(({ name }) => name === 'Project 1');
     if (!assignment) throw new Error('Synthetic fixture is missing Project 1');
     vi.advanceTimersByTime(idleMs - 1);
-    expect(controller.preview({ ...defaultOptions, assignmentKey: assignment.key, targetValue: '35' }))
+    expect(controller.preview({ ...defaultOptions, assignmentKeys: [assignment.key], targetValue: '35' }))
       .toMatchObject({ counted: 18, met: 10, showSection: true, successRateDisplay: '55.6' });
     const removeFirstListener = controller.subscribe(vi.fn());
     vi.advanceTimersByTime(idleMs - 1);
@@ -102,31 +103,29 @@ describe('real report controller', () => {
   it('displays equivalents to one decimal at most in either target mode', async () => {
     const controller = createController();
     await controller.addFiles([fixture('single-section', 'gradebook.csv')]);
-    const { assignmentKey } = defaultOptions;
-    expect(controller.targetEquivalent(assignmentKey, 'points', '20')).toBe('66.7');
-    expect(controller.targetEquivalent(assignmentKey, 'points', '21')).toBe('70');
-    expect(controller.targetEquivalent(assignmentKey, 'percent', '5.5')).toBe('1.7');
-    expect(controller.targetEquivalent(assignmentKey, 'percent', '5.5', 'full')).toBe('1.65');
-    expect(controller.targetEquivalent(assignmentKey, 'percent', '70')).toBe('21');
-    expect(controller.targetEquivalent(assignmentKey, 'percent', '1e24')).toBe('300000000000000000000000');
+    expect(controller.targetEquivalent(defaultOptions, 'points', '20')).toBe('66.7');
+    expect(controller.targetEquivalent(defaultOptions, 'points', '21')).toBe('70');
+    expect(controller.targetEquivalent(defaultOptions, 'percent', '5.5')).toBe('1.7');
+    expect(controller.targetEquivalent(defaultOptions, 'percent', '5.5', 'full')).toBe('1.65');
+    expect(controller.targetEquivalent(defaultOptions, 'percent', '70')).toBe('21');
+    expect(controller.targetEquivalent(defaultOptions, 'percent', '1e24')).toBe('300000000000000000000000');
   });
 
   it('keeps 20 of 30 points through a percent-mode round trip', async () => {
     const controller = createController();
     await controller.addFiles([fixture('single-section', 'gradebook.csv', csv => csv.replace(',20.5,', ',20,'))]);
-    const { assignmentKey } = defaultOptions;
-    const percent = controller.targetEquivalent(assignmentKey, 'points', '20', 'full');
+    const percent = controller.targetEquivalent(defaultOptions, 'points', '20', 'full');
     if (percent === null) throw new Error('Could not convert fixture target');
 
     expect(percent).toMatch(/^66\.6{2,}/u);
-    expect(controller.targetEquivalent(assignmentKey, 'percent', percent)).toBe('20');
+    expect(controller.targetEquivalent(defaultOptions, 'percent', percent)).toBe('20');
     const switched = controller.preview({ ...defaultOptions, targetMode: 'percent', targetValue: percent });
     expect(switched).toMatchObject({
       targetScorePoints: '20',
       targetScorePercent: '66.7',
       rows: expect.arrayContaining([expect.objectContaining({ score: '20', met: true })]),
     });
-    expect(controller.targetEquivalent(assignmentKey, 'percent', percent, 'full')).toBe('20');
+    expect(controller.targetEquivalent(defaultOptions, 'percent', percent, 'full')).toBe('20');
     expect(controller.preview({ ...defaultOptions, targetMode: 'percent', targetValue: '66.7' }))
       .toMatchObject({
         targetScorePoints: '20.01',
@@ -146,7 +145,7 @@ describe('real report controller', () => {
       confirmedMatches: [proposal.id], pointsPossible: { [conflict.assignmentKey]: '25' },
     });
     expect(controller.getState().merged).toMatchObject({ proposals: [], conflicts: [] });
-    expect(controller.preview({ ...defaultOptions, assignmentKey: proposal.id, targetMode: 'percent', targetValue: '70' }))
+    expect(controller.preview({ ...defaultOptions, assignmentKeys: [proposal.id], targetMode: 'percent', targetValue: '70' }))
       .toMatchObject({ counted: 11, met: 6, successRateDisplay: '54.5' });
     expect(controller.listAssignments().find(({ key }) => key === conflict.assignmentKey)?.pointsPossible).toBe('25');
     controller.removeFile('shell-2.csv');
@@ -172,5 +171,31 @@ describe('real report controller', () => {
     finishRead(new ArrayBuffer(0));
     await oldUpload;
     expect(controller.getState()).toMatchObject({ files: [{ fileName: 'gradebook.csv' }], parseErrors: [] });
+  });
+
+  it('exposes score sources and disables unit conversion only for a mixed basis', async () => {
+    const controller = createController();
+    const defaults = createDefaultReportOptions();
+    expect(defaults).toMatchObject({ anonymize: false, useTotal: false, targetEnabled: true, assignmentKeys: [] });
+    await controller.addFiles([fixture('categories-total', 'gradebook.csv')]);
+    expect(controller.listAssignments().map(({ key, kind, scoredCount }) => ({ key, kind, scoredCount }))).toEqual([
+      { key: '3001', kind: 'assignment', scoredCount: 5 },
+      { key: '3002', kind: 'assignment', scoredCount: 5 },
+      { key: 'category:Labs', kind: 'category', scoredCount: 5 },
+      { key: 'total', kind: 'total', scoredCount: 5 },
+    ]);
+    const mixed = { ...defaults, assignmentKeys: ['3001', '3002'] };
+    expect(controller.getTargetBasis(mixed)).toEqual({ pointsPossible: '100', percentOnly: true });
+    expect(controller.targetEquivalent(mixed, 'percent', '70')).toBeNull();
+    expect(controller.preview(mixed)).toMatchObject({ counted: 6, met: 4, successRateDisplay: '66.7', anonymized: false });
+    const same = { ...defaults, assignmentKeys: ['3001', '3001'] };
+    expect(controller.getTargetBasis(same)).toEqual({ pointsPossible: '10', percentOnly: false });
+    expect(controller.targetEquivalent(same, 'percent', '70')).toBe('7');
+    const total = { ...mixed, useTotal: true, targetEnabled: false, targetValue: 'Invalid', targetRate: 'Invalid' };
+    expect(controller.getTargetBasis(total)).toEqual({ pointsPossible: '100', percentOnly: false });
+    expect(controller.checkTarget(total)).toEqual([]);
+    expect(controller.preview(total)).toMatchObject({
+      scoreSource: 'total', overridesUsed: 2, targetMet: null, resultText: 'Class average: 79.1% (5 students)',
+    });
   });
 });

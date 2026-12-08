@@ -1,12 +1,12 @@
 import Decimal from 'decimal.js';
 import { calculateReport } from '../core/calculator';
-import { decimalLiteral } from '../core/decimal-literal';
 import { mergeGradebooks } from '../core/merger';
 import { maxGradebookBytes } from '../core/parser-limits';
+import { readDecimal, resolveReportSelection, type ReportSelection } from '../core/report-selection';
 import { createSession, type SessionClock } from '../session/session';
 import type {
   AppWarning,
-  Assignment,
+  AssignmentKind,
   CalcError,
   FileSummary,
   MergeChoices,
@@ -32,6 +32,7 @@ export interface ControllerSnapshot {
 
 export interface AssignmentOption {
   key: string;
+  kind: AssignmentKind;
   name: string;
   pointsPossible: string | null;
   scoredCount: number;
@@ -44,7 +45,8 @@ export interface ReportController {
   removeFile(fileName: string): void;
   confirmChoices(choices: MergeChoices): void;
   listAssignments(): AssignmentOption[];
-  targetEquivalent(assignmentKey: string, mode: TargetMode, value: string, precision?: 'display' | 'full'): string | null;
+  getTargetBasis(selection: ReportSelection): { pointsPossible: string | null; percentOnly: boolean };
+  targetEquivalent(selection: ReportSelection, mode: TargetMode, value: string, precision?: 'display' | 'full'): string | null;
   checkTarget(options: ReportOptions): AppWarning[];
   preview(options: ReportOptions): Report | CalcError;
   downloadPdf(options: ReportOptions): Promise<void>;
@@ -68,14 +70,18 @@ export class ReportCalculationError extends Error {
 
 const emptyChoices = (): MergeChoices => ({ confirmedMatches: [], pointsPossible: {} });
 
-function parseDecimal(value: string): Decimal | null {
-  const trimmed = value.trim();
-  if (!decimalLiteral.test(trimmed)) {
-    return null;
-  }
-
-  const parsed = new Decimal(trimmed);
-  return parsed.isFinite() ? parsed : null;
+export function createDefaultReportOptions(): ReportOptions {
+  return {
+    useTotal: false,
+    assignmentKeys: [],
+    targetEnabled: true,
+    targetMode: 'percent',
+    targetValue: '70',
+    targetRate: '70',
+    anonymize: false,
+    blankPolicy: 'exclude',
+    headerFields: {},
+  };
 }
 
 function isParseError(value: unknown): value is ParseError {
@@ -98,8 +104,8 @@ function makeWarning(code: string, params: Record<string, string | number> = {})
   };
 }
 
-function getAssignment(merged: MergedClass | null, assignmentKey: string): Assignment | undefined {
-  return merged?.assignments.find((assignment) => assignment.key === assignmentKey);
+function selectionKey(selection: ReportSelection): string {
+  return selection.useTotal ? 'total' : JSON.stringify([...new Set(selection.assignmentKeys)].sort());
 }
 
 export function createController(clock?: SessionClock): ReportController {
@@ -127,7 +133,7 @@ export function createReportController(services: ControllerServices, touch: () =
   let readCancellation = new AbortController();
   // A repeating percent cannot encode its exact threshold as a decimal string.
   let repeatingConversion: {
-    assignmentKey: string;
+    selectionKey: string;
     pointsPossible: string;
     percent: string;
     points: string;
@@ -167,23 +173,28 @@ export function createReportController(services: ControllerServices, touch: () =
     publish({ ...state, files: merged.files, merged });
   };
 
-  const originalPoints = (key: string, percent: string): string | undefined => {
+  const originalPoints = (selection: ReportSelection, percent: string, basis?: Decimal): string | undefined => {
     const conversion = repeatingConversion;
-    if (conversion?.assignmentKey === key &&
-        conversion.percent === percent.trim() &&
-        conversion.pointsPossible === getAssignment(state.merged, key)?.pointsPossible) {
-      return conversion.points;
-    }
-    return undefined;
+    if (!conversion || conversion.percent !== percent.trim() ||
+        conversion.selectionKey !== selectionKey(selection)) return undefined;
+    const current = basis ?? getBasis(selection);
+    return current?.eq(conversion.pointsPossible) ? conversion.points : undefined;
+  };
+
+  const getBasis = (selection: ReportSelection): Decimal | undefined => {
+    const resolved = resolveReportSelection(state.merged, selection);
+    return 'code' in resolved ? undefined : resolved.basis;
   };
 
   const buildPreview = (options: ReportOptions): Report | CalcError => {
     touch();
     const current = services.session.get();
     if (!current || !state.merged) {
-      return { code: 'unknown-assignment', params: { assignmentKey: options.assignmentKey } };
+      return { code: 'unknown-assignment', params: { assignmentKey: options.useTotal ? 'total' : options.assignmentKeys[0] ?? '' } };
     }
-    const points = options.targetMode === 'percent' ? originalPoints(options.assignmentKey, options.targetValue) : undefined;
+    const points = options.targetEnabled && options.targetMode === 'percent'
+      ? originalPoints(options, options.targetValue)
+      : undefined;
     const calculationOptions: ReportOptions = points === undefined
       ? options
       : { ...options, targetMode: 'points', targetValue: points };
@@ -361,24 +372,29 @@ export function createReportController(services: ControllerServices, touch: () =
       }
       return merged.assignments.map((assignment) => ({
         key: assignment.key,
+        kind: assignment.kind,
         name: assignment.name,
         pointsPossible: assignment.pointsPossible,
         scoredCount: scoredByAssignment.get(assignment.key)?.size ?? 0,
       }));
     },
 
-    targetEquivalent(assignmentKey, mode, value, precision = 'display') {
+    getTargetBasis(selection) {
+      const resolved = resolveReportSelection(state.merged, selection);
+      return 'code' in resolved
+        ? { pointsPossible: null, percentOnly: false }
+        : { pointsPossible: resolved.basis.toFixed(), percentOnly: resolved.percentOnly };
+    },
+
+    targetEquivalent(selection, mode, value, precision = 'display') {
       touch();
-      const possibleValue = getAssignment(state.merged, assignmentKey)?.pointsPossible;
-      const target = parseDecimal(value);
-      if (possibleValue == null) return null;
-      const possible = parseDecimal(possibleValue);
-      if (!target || !possible || possible.lte(0)) {
-        return null;
-      }
+      const resolved = resolveReportSelection(state.merged, selection);
+      const target = readDecimal(value);
+      if ('code' in resolved || resolved.percentOnly || !target) return null;
+      const possible = resolved.basis;
 
       if (mode === 'percent') {
-        const points = originalPoints(assignmentKey, value);
+        const points = originalPoints(selection, value, possible);
         if (points !== undefined) {
           return precision === 'full' ? points : new Decimal(points).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed();
         }
@@ -395,8 +411,8 @@ export function createReportController(services: ControllerServices, touch: () =
         const ProductDecimal = Decimal.clone({ precision: equivalent.sd() + possible.sd() });
         const exact = new ProductDecimal(equivalent).times(possible).eq(exactTarget.times(100));
         repeatingConversion = exact ? undefined : {
-          assignmentKey,
-          pointsPossible: possibleValue,
+          selectionKey: selectionKey(selection),
+          pointsPossible: possible.toFixed(),
           percent: converted,
           points: target.toFixed(),
         };
@@ -406,18 +422,19 @@ export function createReportController(services: ControllerServices, touch: () =
 
     checkTarget(options) {
       touch();
+      if (!options.targetEnabled) return [];
       const warnings: AppWarning[] = [];
-      const assignment = getAssignment(state.merged, options.assignmentKey);
-      const possible = assignment?.pointsPossible == null ? null : parseDecimal(assignment.pointsPossible);
-      const target = parseDecimal(options.targetValue);
+      const resolved = resolveReportSelection(state.merged, options);
+      const target = readDecimal(options.targetValue);
       if (target?.lt(0)) {
         warnings.push(makeWarning('target-below-zero'));
       }
-      if (target && possible?.gt(0) && target.gt(options.targetMode === 'points' ? possible : 100)) {
-        warnings.push(makeWarning('target-above-possible', { pointsPossible: assignment?.pointsPossible ?? '' }));
+      if (target && !('code' in resolved) &&
+          target.gt(options.targetMode === 'points' && !resolved.percentOnly ? resolved.basis : 100)) {
+        warnings.push(makeWarning('target-above-possible', { pointsPossible: resolved.basis.toFixed() }));
       }
 
-      const rate = parseDecimal(options.targetRate);
+      const rate = readDecimal(options.targetRate);
       if (!rate || rate.lt(0) || rate.gt(100)) {
         warnings.push(makeWarning('rate-out-of-range'));
       }

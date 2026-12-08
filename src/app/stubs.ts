@@ -1,6 +1,7 @@
 import anonymizedReport from '../../fixtures/report-sample.json';
 import namedSectionsReport from '../../fixtures/report-sample-named-sections.json';
 import notMetReport from '../../fixtures/report-sample-not-met.json';
+import { calculateReport } from '../core/calculator';
 import type {
   Assignment,
   FileSummary,
@@ -12,19 +13,22 @@ import type {
   Student,
 } from '../shared/types';
 import type { Session } from '../shared/modules';
-import { createReportController, type ControllerServices, type ReportController } from './controller';
+import { createDefaultReportOptions, createReportController, type ControllerServices, type ReportController } from './controller';
 
 export type StubFixture = 'anonymized' | 'named-sections' | 'not-met';
 
-const reports: Record<StubFixture, Report> = {
+type SeedReport = Omit<Report, 'scoreSource' | 'components' | 'overridesUsed' | 'pointsBasis' | 'targetEnabled' | 'classStats'>;
+
+const reports: Record<StubFixture, SeedReport> = {
   anonymized: anonymizedReport,
   'named-sections': namedSectionsReport,
   'not-met': notMetReport,
 };
 
-function createAssignment(report: Report, fileName: string, key: string): Assignment {
+function createAssignment(report: SeedReport, fileName: string, key: string): Assignment {
   return {
     key,
+    kind: 'assignment',
     canvasId: `fixture-${key}`,
     name: report.title,
     pointsPossible: report.pointsPossible,
@@ -32,7 +36,7 @@ function createAssignment(report: Report, fileName: string, key: string): Assign
   };
 }
 
-function createParsedGradebook(report: Report, fileName: string, assignmentKey: string): ParsedGradebook {
+function createParsedGradebook(report: SeedReport, fileName: string, assignmentKey: string): ParsedGradebook {
   const students: Student[] = report.rows.map((row, index) => ({
     canvasId: `fixture-student-${index + 1}`,
     displayName: `Sample Student ${index + 1}`,
@@ -127,10 +131,17 @@ function createStubSession(): Session {
 export function createStubController(fixture: StubFixture = 'anonymized'): ReportController {
   const report = reports[fixture];
   const assignmentKey = `fixture-${fixture}`;
+  const makeGradebook = (fileName: string) => createParsedGradebook(report, fileName, assignmentKey);
+  const seeded = calculateReport(createMergedClass([makeGradebook('gradebook.csv')]), {
+    ...createDefaultReportOptions(), assignmentKeys: [assignmentKey], targetEnabled: false,
+  }, report.generatedDate);
+  if ('code' in seeded) throw new Error('Could not initialize the report fixture');
   const services: ControllerServices = {
-    parseGradebook: async (fileName) => createParsedGradebook(report, fileName, assignmentKey),
+    parseGradebook: async fileName => makeGradebook(fileName),
     mergeGradebooks: (parsed) => createMergedClass(parsed),
-    calculateReport: () => report,
+    calculateReport: (cls, options, today) => options.targetEnabled
+      ? { ...seeded, ...report, targetEnabled: true }
+      : calculateReport(cls, options, today),
     renderPdf: async () => new Blob(['PDF generation is stubbed for UI development.'], { type: 'application/pdf' }),
     session: createStubSession(),
   };
