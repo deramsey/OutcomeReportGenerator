@@ -39,6 +39,20 @@ Five runs on Chromium 159.0.8154.6, Windows 11 (build 26200), Intel Core Ultra 7
 
 Parsing and preview updates met their limits in all runs. PDF download missed the five-second limit in all runs. A direct call to the built PDF renderer took 12.6 seconds for 300 rows. The PDF table passes embedded font bytes in per-cell options, which PDFKit deep-copies when normalizing each cell. In an isolated renderer experiment, using the registered font names instead reduced direct rendering to 131 ms. The PDF owner received the finding through the PM.
 
+## Production results after the renderer fix
+
+The production build at `cf1c51c` includes the PDF table font fix in `7a062b3`. Five fresh browser contexts on the same machine passed every limit.
+
+| Run | Parse 500 (ms) | Update preview (ms) | Download 300 (ms) |
+| ---: | ---: | ---: | ---: |
+| 1 | 109 | 9 | 431 |
+| 2 | 108 | 10 | 348 |
+| 3 | 108 | 8 | 326 |
+| 4 | 113 | 11 | 346 |
+| 5 | 102 | 8 | 337 |
+
+Downloads include the first load of the PDF renderer from the local production server. A deployed site's first download may also incur network latency for that asset.
+
 ## Privacy and idle expiry
 
 A separate browser context checks the same upload, preview, and download flow. It permits only same-origin GETs for the page and built assets, checks for unexpected request headers and cookie responses, and rejects URLs with queries, request bodies, and WebSocket attempts. Browser API hooks and Chromium storage events watch for writes. The check also verifies that local storage, session storage, IndexedDB, and cookies remain empty.
