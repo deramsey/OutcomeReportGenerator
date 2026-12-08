@@ -18,14 +18,26 @@ export function HeaderBar({ onStartOver, startOverDisabled = false }: HeaderBarP
           </span>
         </div>
 
-        <button
-          type="button"
-          className="btn btn--secondary"
-          onClick={onStartOver}
-          disabled={startOverDisabled}
-        >
-          {ui.startOver}
-        </button>
+        <div className="app-header__actions">
+          <a
+            href="/guide.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn--ghost"
+          >
+            {ui.help}
+            <span className="sr-only"> {ui.helpOpensNewTab}</span>
+          </a>
+
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={onStartOver}
+            disabled={startOverDisabled}
+          >
+            {ui.startOver}
+          </button>
+        </div>
       </div>
     </header>
   );

@@ -234,13 +234,20 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
 
     // Skip link and header tab order (WebKit defaults Tab to skip <a> unless Alt+Tab)
     const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    const guideLink = page.getByRole('link', {
+      name: 'Quick start guide (opens in a new tab)',
+    });
     if (browserName === 'webkit') {
       await skipLink.focus();
       await expect(skipLink).toBeFocused();
+      await guideLink.focus();
+      await expect(guideLink).toBeFocused();
       await page.keyboard.press('Tab');
     } else {
       await page.keyboard.press('Tab');
       await expect(skipLink).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(guideLink).toBeFocused();
       await page.keyboard.press('Tab');
     }
     await expect(page.getByRole('button', { name: 'Start over' })).toBeFocused();
@@ -314,5 +321,58 @@ test.describe('Outcome Report Generator real-controller UI & WCAG 2.1 AA', () =>
     await expect(page.locator('.report-hero__percent')).toHaveText('55.6%');
     await checkNoHorizontalOverflow();
     await expectNoWcagAAViolations(page, browserName);
+  });
+
+  test('provides a keyboard-reachable Quick start guide link whose page passes axe with zero external requests', async ({
+    page,
+    browserName,
+  }) => {
+    const externalRequests: string[] = [];
+    page.on('request', (request) => {
+      const origin = new URL(request.url()).origin;
+      if (origin !== 'http://127.0.0.1:4173') {
+        externalRequests.push(request.url());
+      }
+    });
+
+    await page.goto('/');
+
+    const guideLink = page.getByRole('link', {
+      name: 'Quick start guide (opens in a new tab)',
+    });
+    await expect(guideLink).toBeVisible();
+    await expect(guideLink).toHaveAttribute('href', '/guide.html');
+    await expect(guideLink).toHaveAttribute('target', '_blank');
+    await expect(guideLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // Keyboard reachability
+    if (browserName === 'webkit') {
+      await guideLink.focus();
+    } else {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+    }
+    await expect(guideLink).toBeFocused();
+
+    // Open the guide in a new tab and verify it loads cleanly and passes axe WCAG 2.1 A/AA
+    const popupPromise = page.waitForEvent('popup');
+    await page.keyboard.press('Enter');
+    const guidePage = await popupPromise;
+    guidePage.on('request', (request) => {
+      const origin = new URL(request.url()).origin;
+      if (origin !== 'http://127.0.0.1:4173') {
+        externalRequests.push(request.url());
+      }
+    });
+
+    await guidePage.waitForLoadState('domcontentloaded');
+    await expect(guidePage.getByRole('heading', { name: 'Quick start', level: 1 })).toBeVisible();
+
+    const guideAxe = await new AxeBuilder({ page: guidePage })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(guideAxe.violations).toEqual([]);
+    expect(externalRequests).toEqual([]);
+    await guidePage.close();
   });
 });
