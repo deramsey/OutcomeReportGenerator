@@ -28,7 +28,7 @@ const PAGE = {
 
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
 const BAR_HEIGHT = 10;
-const SUMMARY_BLOCK_HEIGHT = 88;
+const SUMMARY_BLOCK_HEIGHT = 110;
 type FontAlias = 'PlexRegular' | 'PlexSemibold' | 'NotoSymbols2';
 
 type AccessibleCell = PDFKit.Mixins.CellOptions & { scope?: 'Column' };
@@ -215,10 +215,7 @@ function addSummary(
   report: Report,
 ): void {
   const top = document.y;
-  const columnGap = 24;
   const leftWidth = 282;
-  const rightX = PAGE.margin + leftWidth + columnGap;
-  const rightWidth = CONTENT_WIDTH - leftWidth - columnGap;
   const ratePrefix = `${report.successRateDisplay}%`;
   const successRateCounts = report.successRateText.startsWith(ratePrefix)
     ? report.successRateText.slice(ratePrefix.length).trimStart()
@@ -240,13 +237,13 @@ function addSummary(
     size: 10.5,
     color: COLORS.muted,
   });
-  addPositionedText(document, section, report.targetScoreText, rightX, top + 24, rightWidth, {
-    size: 12,
+  addPositionedText(document, section, report.targetScoreText, PAGE.margin, top + 74, leftWidth, {
+    size: 11.5,
     color: COLORS.ink,
     font: 'PlexSemibold',
   });
 
-  document.y = top + 74;
+  document.y = top + 96;
   addArtifactRule(document, document.y);
   document.y += 14;
 }
@@ -257,10 +254,19 @@ function addRateFigure(
   report: Report,
 ): void {
   const left = PAGE.margin;
-  const top = document.y + 2;
+  const top = document.y + 16;
   const successWidth = barPosition(report.successRateDisplay);
   const targetPosition = barPosition(report.targetRate);
   const markerX = Decimal.max(0, Decimal.min(CONTENT_WIDTH - 2, new Decimal(targetPosition).minus(1))).toNumber();
+  const targetLabel = prepareText(`Target ${report.targetRate}%`, 'PlexRegular');
+  document.font(targetLabel.font).fontSize(9.5).fillColor(COLORS.muted);
+  const targetLabelWidth = Math.min(CONTENT_WIDTH, document.widthOfString(`${targetLabel.text} `));
+  const targetLabelX = Math.max(
+    left,
+    Math.min(left + CONTENT_WIDTH - targetLabelWidth, left + markerX + 1 - targetLabelWidth / 2),
+  );
+  const zeroLabelWidth = document.widthOfString('0% ');
+  const hundredLabelWidth = document.widthOfString('100% ');
   const figureOptions: { alt: string; bbox: [number, number, number, number] } = {
     alt: ui.pdf.barAlt(report.successRateDisplay, report.targetRate),
     bbox: [left, top, left + CONTENT_WIDTH, top + BAR_HEIGHT + 4],
@@ -280,10 +286,39 @@ function addRateFigure(
   );
   section.add(figure);
 
-  document.y = top + BAR_HEIGHT + 8;
+  document.markContent('Artifact', { type: 'Layout' });
+  document
+    .font(targetLabel.font)
+    .fontSize(9.5)
+    .fillColor(COLORS.muted)
+    .text(`${targetLabel.text} `, targetLabelX, top - 14, {
+      width: targetLabelWidth,
+      height: 12,
+      align: 'center',
+      lineBreak: false,
+    })
+    .font('PlexRegular')
+    .fontSize(9.5)
+    .fillColor(COLORS.muted)
+    .text('0% ', left, top + BAR_HEIGHT + 2, {
+      width: zeroLabelWidth,
+      height: 12,
+      lineBreak: false,
+    })
+    .text('100% ', left + CONTENT_WIDTH - hundredLabelWidth, top + BAR_HEIGHT + 2, {
+      width: hundredLabelWidth,
+      height: 12,
+      align: 'right',
+      lineBreak: false,
+    });
+  document.endMarkedContent();
+
+  document.x = PAGE.margin;
+  document.y = top + BAR_HEIGHT + 22;
   addText(document, section, report.resultText, {
-    size: 10.5,
+    size: 12,
     color: COLORS.ink,
+    font: 'PlexSemibold',
   });
 }
 
@@ -303,10 +338,16 @@ function headerCell(text: string, align: 'left' | 'right' = 'left'): AccessibleC
   };
 }
 
-function bodyCell(text: string, align: 'left' | 'right' = 'left', nameCell = false): AccessibleCell {
-  let prepared = prepareText(text, 'PlexRegular', false);
+function bodyCell(
+  text: string,
+  align: 'left' | 'right' = 'left',
+  nameCell = false,
+  emphasized = false,
+): AccessibleCell {
+  const preferred = emphasized ? 'PlexSemibold' : 'PlexRegular';
+  let prepared = prepareText(text, preferred, false);
   if (nameCell && !prepared.text.trim()) {
-    prepared = prepareText('(name unavailable)', 'PlexRegular');
+    prepared = prepareText('(name unavailable)', preferred);
   }
   return {
     text: `${prepared.text} `,
@@ -344,7 +385,7 @@ function addStudentTable(
     cells.push(
       bodyCell(row.score, 'right'),
       bodyCell(row.percent, 'right'),
-      bodyCell(row.met ? ui.pdf.met : ui.pdf.notMet),
+      bodyCell(row.met ? ui.pdf.met : ui.pdf.notMet, 'left', false, !row.met),
     );
     rows.push(cells);
   }
