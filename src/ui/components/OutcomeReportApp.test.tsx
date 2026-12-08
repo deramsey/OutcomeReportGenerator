@@ -121,7 +121,7 @@ describe('OutcomeReportApp', () => {
     expect(rateInputAfterReturn?.value).toBe('80');
     expect(switchAfterReturn?.getAttribute('aria-checked')).toBe('false');
 
-    // Start over clears immediately and returns to Step 1
+    // Start over clears immediately, returns to Step 1, and focuses Step 1 heading
     const startOverBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
       (btn) => btn.textContent?.trim() === 'Start over',
     );
@@ -129,6 +129,7 @@ describe('OutcomeReportApp', () => {
       startOverBtn?.click();
     });
     expect(container.querySelector('#step-1-heading')).toBeTruthy();
+    expect(document.activeElement?.id).toBe('step-1-heading');
     expect(container.textContent).not.toContain('section-a.csv');
     expect(controller.getState().files).toHaveLength(0);
   });

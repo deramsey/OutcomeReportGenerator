@@ -1,14 +1,19 @@
 import type { ControllerSnapshot } from '../../app/controller';
 import { message, ui } from '../../shared/messages';
-import type { AppWarning } from '../../shared/types';
+import type { AppWarning, Severity } from '../../shared/types';
 import { AlertCircleIcon, AlertTriangleIcon, InfoIcon } from '../icons';
-import { UI_MICRO } from '../text';
 
 export interface WarningListProps {
   parseErrors?: ControllerSnapshot['parseErrors'];
   warnings?: AppWarning[];
   showHeading?: boolean;
 }
+
+const SEVERITY_LABEL: Record<Severity, string> = {
+  info: ui.aria.severityInfo,
+  warning: ui.aria.severityWarning,
+  blocking: ui.aria.severityBlocking,
+};
 
 export function WarningList({
   parseErrors = [],
@@ -36,7 +41,7 @@ export function WarningList({
             <AlertCircleIcon className="alert__icon" size={18} />
             <div className="alert__body">
               <p className="alert__title">
-                <span className="alert__severity">{UI_MICRO.severityLabels.blocking}</span>
+                <span className="alert__severity">{ui.aria.severityBlocking}</span>
                 {text}
               </p>
             </div>
@@ -69,9 +74,7 @@ export function WarningList({
             )}
             <div className="alert__body">
               <p className="alert__title">
-                <span className="alert__severity">
-                  {UI_MICRO.severityLabels[warning.severity]}
-                </span>
+                <span className="alert__severity">{SEVERITY_LABEL[warning.severity]}</span>
                 {text}
               </p>
             </div>

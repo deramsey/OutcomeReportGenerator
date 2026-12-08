@@ -2,7 +2,6 @@ import { type RefObject, useMemo, useState } from 'react';
 import type { AssignmentOption } from '../../app/controller';
 import { ui } from '../../shared/messages';
 import { CheckIcon, SearchIcon, XIcon } from '../icons';
-import { UI_MICRO } from '../text';
 
 export interface Step2AssignmentProps {
   assignments: AssignmentOption[];
@@ -43,7 +42,7 @@ export function Step2Assignment({
         </div>
 
         {assignments.length === 0 ? (
-          <div className="empty-state">{UI_MICRO.noAssignmentsFound}</div>
+          <div className="empty-state">{ui.aria.noAssignmentsFound}</div>
         ) : (
           <>
             <div className="search-bar">
@@ -65,7 +64,7 @@ export function Step2Assignment({
                   <button
                     type="button"
                     className="search-input-wrap__clear"
-                    aria-label={UI_MICRO.clearSearch}
+                    aria-label={ui.aria.clearSearch}
                     onClick={() => setQuery('')}
                   >
                     <XIcon size={16} />
@@ -112,7 +111,7 @@ export function Step2Assignment({
                           {isSelected && (
                             <span className="status-pill status-pill--sm status-pill--met">
                               <CheckIcon size={13} strokeWidth={2.5} />
-                              <span>{UI_MICRO.selected}</span>
+                              <span>{ui.aria.selected}</span>
                             </span>
                           )}
                         </span>

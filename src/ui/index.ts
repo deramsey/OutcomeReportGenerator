@@ -11,7 +11,6 @@ export { SuccessRateBar, type SuccessRateBarProps } from './components/SuccessRa
 export { WarningList, type WarningListProps } from './components/WarningList';
 export { useControllerState } from './hooks/useControllerState';
 export { isCalcError, type StepId } from './types';
-export { UI_MICRO } from './text';
 export {
   clampPercentString,
   compareDecimalStrings,

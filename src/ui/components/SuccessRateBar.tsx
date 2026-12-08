@@ -1,6 +1,5 @@
 import { ui } from '../../shared/messages';
 import type { Report } from '../../shared/types';
-import { UI_MICRO } from '../text';
 import { clampPercentString, compareDecimalStrings } from '../utils/decimalCompare';
 
 export interface SuccessRateBarProps {
@@ -31,7 +30,7 @@ export function SuccessRateBar({ report }: SuccessRateBarProps) {
           aria-hidden="true"
         >
           <span className="rate-bar__marker-tag">
-            {UI_MICRO.targetMarker(report.targetRate)}
+            {ui.aria.targetMarker(report.targetRate)}
           </span>
           <span className="rate-bar__marker-line" />
         </div>

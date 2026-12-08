@@ -10,7 +10,6 @@ import type {
 } from '../../shared/types';
 import { useControllerState } from '../hooks/useControllerState';
 import { InfoIcon } from '../icons';
-import { UI_MICRO } from '../text';
 import { isCalcError, type StepId } from '../types';
 import { isValidDecimalString } from '../utils/decimalCompare';
 import { HeaderBar } from './HeaderBar';
@@ -48,6 +47,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   const { merged, files, parseErrors, status, sessionExpired } = snapshot;
 
   const [currentStep, setCurrentStep] = useState<StepId>(1);
+  const [focusRequest, setFocusRequest] = useState<{ step: StepId; seq: number } | null>(null);
   const [choices, setChoices] = useState<MergeChoices>(createDefaultChoices);
   const [options, setOptions] = useState<ReportOptions>(createDefaultOptions);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -58,24 +58,31 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   const step2HeadingRef = useRef<HTMLHeadingElement | null>(null);
   const step3HeadingRef = useRef<HTMLHeadingElement | null>(null);
   const step4HeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const announceRafRef = useRef<number | null>(null);
 
   const announce = useCallback((text: string) => {
+    if (announceRafRef.current !== null) {
+      window.cancelAnimationFrame(announceRafRef.current);
+      announceRafRef.current = null;
+    }
     setAnnouncement('');
-    window.requestAnimationFrame(() => {
+    announceRafRef.current = window.requestAnimationFrame(() => {
+      announceRafRef.current = null;
       setAnnouncement(text);
     });
   }, []);
 
-  const focusStepHeading = useCallback((step: StepId) => {
-    window.requestAnimationFrame(() => {
-      const refMap: Record<StepId, RefObject<HTMLHeadingElement | null>> = {
-        1: step1HeadingRef,
-        2: step2HeadingRef,
-        3: step3HeadingRef,
-        4: step4HeadingRef,
-      };
-      refMap[step].current?.focus();
-    });
+  useEffect(
+    () => () => {
+      if (announceRafRef.current !== null) {
+        window.cancelAnimationFrame(announceRafRef.current);
+      }
+    },
+    [],
+  );
+
+  const requestFocusStep = useCallback((step: StepId) => {
+    setFocusRequest((prev) => ({ step, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
   // Reset UI entries and return to Step 1 when the 30-minute idle timer expires (AC-14).
@@ -87,10 +94,10 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
       setDownloadError(null);
       setCurrentStep(1);
       announce(message('session-expired'));
-      focusStepHeading(1);
+      requestFocusStep(1);
     }
     prevExpiredRef.current = sessionExpired;
-  }, [sessionExpired, announce, focusStepHeading]);
+  }, [sessionExpired, announce, requestFocusStep]);
 
   const assignments = useMemo(() => {
     if (!merged) return [];
@@ -126,6 +133,21 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
   // Guard against staying on a step that became locked after file removal / conflict.
   const effectiveStep: StepId = currentStep > maxUnlockedStep ? maxUnlockedStep : currentStep;
 
+  // Apply programmatic focus reliably after React commits the active step DOM.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const refMap: Record<StepId, RefObject<HTMLHeadingElement | null>> = {
+      1: step1HeadingRef,
+      2: step2HeadingRef,
+      3: step3HeadingRef,
+      4: step4HeadingRef,
+    };
+    const targetRef = refMap[focusRequest.step];
+    if (targetRef.current) {
+      targetRef.current.focus();
+    }
+  }, [focusRequest, effectiveStep]);
+
   const targetWarnings = useMemo(() => {
     if (!step3Unlocked || !selectedAssignment) return [];
     return controller.checkTarget(options);
@@ -138,7 +160,14 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
       options.targetMode,
       options.targetValue,
     );
-  }, [controller, options.assignmentKey, options.targetMode, options.targetValue, selectedAssignment, step3Unlocked]);
+  }, [
+    controller,
+    options.assignmentKey,
+    options.targetMode,
+    options.targetValue,
+    selectedAssignment,
+    step3Unlocked,
+  ]);
 
   const hasBlockingTargetError = useMemo(() => {
     const trimmed = options.targetValue.trim();
@@ -167,9 +196,9 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     (step: StepId) => {
       if (step > maxUnlockedStep) return;
       setCurrentStep(step);
-      focusStepHeading(step);
+      requestFocusStep(step);
     },
-    [maxUnlockedStep, focusStepHeading],
+    [maxUnlockedStep, requestFocusStep],
   );
 
   const handleAddFiles = useCallback(
@@ -180,9 +209,10 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
       if (incomingFiles.length === 1 && latest.parseErrors.length === 0) {
         announce(ui.upload.added(incomingFiles[0].name));
       } else if (latest.files.length > 0 && latest.parseErrors.length === 0) {
+        const sections = Array.from(new Set(latest.files.flatMap((f) => f.sections)));
         announce(
           ui.upload.fileSummary(
-            `${latest.files.length} files`,
+            sections.length > 0 ? sections.join(', ') : ui.aria.noSection,
             latest.merged?.students.length ?? 0,
           ),
         );
@@ -266,9 +296,9 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
       if (nextAssignment) {
         announce(ui.assignment.select(nextAssignment.name));
       }
-      focusStepHeading(3);
+      requestFocusStep(3);
     },
-    [assignments, announce, focusStepHeading],
+    [assignments, announce, requestFocusStep],
   );
 
   const handleChangeTargetMode = useCallback(
@@ -309,14 +339,14 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
     setDownloadError(null);
     setCurrentStep(1);
     lastPreviewResultRef.current = '';
-    announce(UI_MICRO.startOverAnnounced);
-    focusStepHeading(1);
-  }, [controller, announce, focusStepHeading]);
+    announce(ui.aria.startOverAnnounced);
+    requestFocusStep(1);
+  }, [controller, announce, requestFocusStep]);
 
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
-        {UI_MICRO.skipToMain}
+        {ui.aria.skipToMain}
       </a>
 
       <HeaderBar
@@ -324,7 +354,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
         startOverDisabled={status === 'reading' || isDownloading}
       />
 
-      <main id="main-content" className="app-main">
+      <main id="main-content" tabIndex={-1} className="app-main">
         {sessionExpired && (
           <div className="alert-stack">
             <div className="alert alert--info" role="status">
