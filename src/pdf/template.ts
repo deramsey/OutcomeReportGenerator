@@ -1,5 +1,7 @@
 import Decimal from 'decimal.js';
+import { create as createFont, type Font } from 'fontkit';
 import PDFDocument from 'pdfkit';
+import notoSymbolsUrl from './fonts/NotoSansSymbols2-Regular.ttf?inline';
 import plexRegularUrl from './fonts/IBMPlexSans-Regular.ttf?inline';
 import plexSemiboldUrl from './fonts/IBMPlexSans-SemiBold.ttf?inline';
 import type { Report } from '../shared/types';
@@ -26,6 +28,8 @@ const PAGE = {
 
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
 const BAR_HEIGHT = 10;
+const SUMMARY_BLOCK_HEIGHT = 88;
+type FontAlias = 'PlexRegular' | 'PlexSemibold' | 'NotoSymbols2';
 
 type AccessibleCell = PDFKit.Mixins.CellOptions & { scope?: 'Column' };
 type AccessibleTableOptions = PDFKit.Mixins.TableOptionsWithData & {
@@ -47,6 +51,68 @@ function decodeFont(dataUrl: string): Uint8Array {
   return bytes;
 }
 
+function loadTypeface(fontData: Uint8Array): Font {
+  const typeface = createFont(fontData as Buffer);
+  if ('fonts' in typeface) {
+    throw new Error('A bundled PDF font unexpectedly contains a font collection.');
+  }
+  return typeface;
+}
+
+const FONT_DATA: Record<FontAlias, Uint8Array> = {
+  PlexRegular: decodeFont(plexRegularUrl),
+  PlexSemibold: decodeFont(plexSemiboldUrl),
+  NotoSymbols2: decodeFont(notoSymbolsUrl),
+};
+const TYPEFACES: Record<FontAlias, Font> = {
+  PlexRegular: loadTypeface(FONT_DATA.PlexRegular),
+  PlexSemibold: loadTypeface(FONT_DATA.PlexSemibold),
+  NotoSymbols2: loadTypeface(FONT_DATA.NotoSymbols2),
+};
+
+interface PreparedText {
+  text: string;
+  font: FontAlias;
+}
+
+function isControlCharacter(codePoint: number): boolean {
+  return codePoint === 0x09 || codePoint === 0x0a || codePoint === 0x0d;
+}
+
+function collapseSpaces(text: string): string {
+  return text.replace(/[ \t]{2,}/gu, ' ').replace(/[ \t]*\n[ \t]*/gu, '\n');
+}
+
+function prepareText(
+  text: string,
+  preferred: Exclude<FontAlias, 'NotoSymbols2'>,
+  allowFallback = true,
+): PreparedText {
+  const primary = TYPEFACES[preferred];
+  const fallback = TYPEFACES.NotoSymbols2;
+  const characters = [...text];
+  const isSupported = (typeface: Font): boolean => characters.every((character) => {
+    const codePoint = character.codePointAt(0);
+    return codePoint === undefined || isControlCharacter(codePoint) || typeface.hasGlyphForCodePoint(codePoint);
+  });
+
+  if (isSupported(primary)) {
+    return { text: collapseSpaces(text), font: preferred };
+  }
+  if (allowFallback && isSupported(fallback)) {
+    return { text: collapseSpaces(text), font: 'NotoSymbols2' };
+  }
+
+  let supported = '';
+  for (const character of characters) {
+    const codePoint = character.codePointAt(0);
+    if (codePoint === undefined || isControlCharacter(codePoint) || primary.hasGlyphForCodePoint(codePoint)) {
+      supported += character;
+    }
+  }
+  return { text: collapseSpaces(supported), font: preferred };
+}
+
 function barPosition(value: string): number {
   const percentage = new Decimal(value);
   if (!percentage.isFinite()) {
@@ -63,17 +129,19 @@ function addText(
   options: {
     size?: number;
     color?: string;
-    font?: string;
+    font?: Exclude<FontAlias, 'NotoSymbols2'>;
     structure?: string;
     lineGap?: number;
     characterSpacing?: number;
   } = {},
 ): void {
+  const prepared = prepareText(text, options.font ?? 'PlexRegular');
+  if (!prepared.text) return;
   document
-    .font(options.font ?? 'PlexRegular')
+    .font(prepared.font)
     .fontSize(options.size ?? 10.5)
     .fillColor(options.color ?? COLORS.ink)
-    .text(`${text} `, {
+    .text(`${prepared.text} `, {
       width: CONTENT_WIDTH,
       lineGap: options.lineGap ?? 2,
       characterSpacing: options.characterSpacing,
@@ -89,15 +157,17 @@ function addPositionedText(
   x: number,
   y: number,
   width: number,
-  options: { size: number; color: string; font?: string; structure?: string },
+  options: { size: number; color: string; font?: Exclude<FontAlias, 'NotoSymbols2'>; structure?: string },
 ): void {
+  const prepared = prepareText(text, options.font ?? 'PlexRegular');
+  if (!prepared.text) return;
   const flowX = document.x;
   const flowY = document.y;
   document
-    .font(options.font ?? 'PlexRegular')
+    .font(prepared.font)
     .fontSize(options.size)
     .fillColor(options.color)
-    .text(`${text} `, x, y, {
+    .text(`${prepared.text} `, x, y, {
       width,
       structParent: parent,
       structType: options.structure ?? 'P',
@@ -149,19 +219,24 @@ function addSummary(
   const leftWidth = 282;
   const rightX = PAGE.margin + leftWidth + columnGap;
   const rightWidth = CONTENT_WIDTH - leftWidth - columnGap;
+  const ratePrefix = `${report.successRateDisplay}%`;
+  const successRateCounts = report.successRateText.startsWith(ratePrefix)
+    ? report.successRateText.slice(ratePrefix.length).trimStart()
+    : report.successRateText;
 
   addPositionedText(document, section, ui.pdf.successRate, PAGE.margin, top, leftWidth, {
     size: 10.5,
     color: COLORS.accent,
     font: 'PlexSemibold',
+    structure: 'H2',
   });
   addPositionedText(document, section, `${report.successRateDisplay}%`, PAGE.margin, top + 14, leftWidth, {
     size: 36,
     color: COLORS.ink,
     font: 'PlexSemibold',
-    structure: 'H2',
+    structure: 'P',
   });
-  addPositionedText(document, section, report.successRateText, PAGE.margin, top + 58, leftWidth, {
+  addPositionedText(document, section, successRateCounts, PAGE.margin, top + 58, leftWidth, {
     size: 10.5,
     color: COLORS.muted,
   });
@@ -212,25 +287,32 @@ function addRateFigure(
   });
 }
 
-function headerCell(text: string, font: Uint8Array): AccessibleCell {
+// PDFKit's table API cannot embed the fallback face in cell font settings.
+function headerCell(text: string, align: 'left' | 'right' = 'left'): AccessibleCell {
+  const prepared = prepareText(text, 'PlexSemibold', false);
   return {
-    text: `${text} `,
+    text: `${prepared.text} `,
     type: 'TH',
     scope: 'Column',
+    align: { x: align, y: 'center' },
     backgroundColor: COLORS.header,
     textColor: COLORS.white,
-    font: { src: font, family: 'PlexSemibold', size: 10.5 },
+    font: { src: prepared.font, family: prepared.font, size: 10.5 },
     padding: { top: 7, bottom: 7, left: 8, right: 8 },
     border: { top: 0, bottom: 0, left: 0, right: 0 },
   };
 }
 
-function bodyCell(text: string, font: Uint8Array, align: 'left' | 'right' = 'left'): AccessibleCell {
+function bodyCell(text: string, align: 'left' | 'right' = 'left', nameCell = false): AccessibleCell {
+  let prepared = prepareText(text, 'PlexRegular', false);
+  if (nameCell && !prepared.text.trim()) {
+    prepared = prepareText('(name unavailable)', 'PlexRegular');
+  }
   return {
-    text: `${text} `,
+    text: `${prepared.text} `,
     type: 'TD',
     textColor: COLORS.ink,
-    font: { src: font, family: 'PlexRegular', size: 10.5 },
+    font: { src: prepared.font, family: prepared.font, size: 10.5 },
     align: { x: align, y: 'center' },
     padding: { top: 6, bottom: 6, left: 8, right: 8 },
     border: { top: 0, bottom: 0.5, left: 0, right: 0 },
@@ -242,29 +324,27 @@ function addStudentTable(
   document: PDFKit.PDFDocument,
   section: PDFKit.PDFStructureElement,
   report: Report,
-  regularFont: Uint8Array,
-  semiboldFont: Uint8Array,
 ): void {
-  const headers: AccessibleCell[] = [headerCell(ui.pdf.columns.student, semiboldFont)];
+  const headers: AccessibleCell[] = [headerCell(ui.pdf.columns.student)];
   if (report.showSection) {
-    headers.push(headerCell(ui.pdf.columns.section, semiboldFont));
+    headers.push(headerCell(ui.pdf.columns.section));
   }
   headers.push(
-    headerCell(ui.pdf.columns.score, semiboldFont),
-    headerCell(ui.pdf.columns.percent, semiboldFont),
-    headerCell(ui.pdf.columns.result, semiboldFont),
+    headerCell(ui.pdf.columns.score, 'right'),
+    headerCell(ui.pdf.columns.percent, 'right'),
+    headerCell(ui.pdf.columns.result),
   );
 
   const rows: (string | AccessibleCell)[][] = [headers];
   for (const row of report.rows) {
-    const cells = [bodyCell(row.label, regularFont)];
+    const cells = [bodyCell(row.label, 'left', true)];
     if (report.showSection) {
-      cells.push(bodyCell(row.section ?? '', regularFont));
+      cells.push(bodyCell(row.section ?? ''));
     }
     cells.push(
-      bodyCell(row.score, regularFont, 'right'),
-      bodyCell(row.percent, regularFont, 'right'),
-      bodyCell(row.met ? ui.pdf.met : ui.pdf.notMet, regularFont),
+      bodyCell(row.score, 'right'),
+      bodyCell(row.percent, 'right'),
+      bodyCell(row.met ? ui.pdf.met : ui.pdf.notMet),
     );
     rows.push(cells);
   }
@@ -286,12 +366,45 @@ function addStudentTable(
   document.table(tableOptions);
 }
 
+function baseName(fileName: string): string {
+  const normalized = fileName.replace(/\\/gu, '/');
+  return normalized.slice(normalized.lastIndexOf('/') + 1).replace(/^[A-Za-z]:/u, '');
+}
+
+function footerSourceLine(document: PDFKit.PDFDocument, report: Report): { text: string; font: FontAlias } {
+  const generated = ui.pdf.generated(report.generatedDate);
+  const sourceNames = report.sourceFiles.map(baseName).join(', ');
+  const format = (names: string) => `${generated} · ${ui.pdf.sourceFiles(names)}`;
+  const prepareLine = (names: string) => prepareText(format(names), 'PlexRegular');
+  const fits = (names: string) => {
+    const prepared = prepareLine(names);
+    document.font(prepared.font).fontSize(9.5);
+    return document.widthOfString(`${prepared.text} `) <= CONTENT_WIDTH;
+  };
+
+  if (fits(sourceNames)) {
+    return prepareLine(sourceNames);
+  }
+
+  let low = 0;
+  let high = sourceNames.length;
+  while (low < high) {
+    const midpoint = Math.ceil((low + high) / 2);
+    if (fits(format(`${sourceNames.slice(0, midpoint)}...`))) {
+      low = midpoint;
+    } else {
+      high = midpoint - 1;
+    }
+  }
+  const text = format(`${sourceNames.slice(0, low)}...`);
+  return prepareText(text, 'PlexRegular');
+}
+
 function addFooters(document: PDFKit.PDFDocument, report: Report): void {
   const pages = document.bufferedPageRange();
   for (let page = pages.start; page < pages.start + pages.count; page += 1) {
     document.switchToPage(page);
     const y = PAGE.height - PAGE.footerHeight + 8;
-    const sources = report.anonymized ? '' : ` · ${ui.pdf.sourceFiles(report.sourceFiles.join(', '))}`;
     document.markContent('Artifact', { type: 'Pagination', attached: ['Bottom'] });
     document
       .save()
@@ -301,20 +414,25 @@ function addFooters(document: PDFKit.PDFDocument, report: Report): void {
       .lineTo(PAGE.width - PAGE.margin, y)
       .stroke()
       .restore();
+    const sourceLine = footerSourceLine(document, report);
+    const pageLine = prepareText(
+      `${report.anonymized ? ui.pdf.anonymized : ui.pdf.named} · ${ui.pdf.page(page - pages.start + 1, pages.count)}`,
+      'PlexRegular',
+    );
     document
-      .font('PlexRegular')
+      .font(sourceLine.font)
       .fontSize(9.5)
       .fillColor(COLORS.muted)
-      .text(`${ui.pdf.generated(report.generatedDate)}${sources} `, PAGE.margin, y + 8, {
+      .text(`${sourceLine.text} `, PAGE.margin, y + 8, {
         width: CONTENT_WIDTH,
         height: 14,
         lineBreak: false,
       });
     document
-      .font('PlexRegular')
+      .font(pageLine.font)
       .fontSize(9.5)
       .fillColor(COLORS.muted)
-      .text(`${report.anonymized ? ui.pdf.anonymized : ui.pdf.named} · ${ui.pdf.page(page - pages.start + 1, pages.count)} `, PAGE.margin, y + 25, {
+      .text(`${pageLine.text} `, PAGE.margin, y + 25, {
         width: CONTENT_WIDTH,
         height: 14,
         lineBreak: false,
@@ -324,8 +442,6 @@ function addFooters(document: PDFKit.PDFDocument, report: Report): void {
 }
 
 export async function renderReportTemplate(report: Report): Promise<Blob> {
-  const regularFont = decodeFont(plexRegularUrl);
-  const semiboldFont = decodeFont(plexSemiboldUrl);
   const pdfOptions: PDFKit.PDFDocumentOptions = {
     size: 'LETTER',
     margins: { top: 42, bottom: PAGE.footerHeight + 8, left: PAGE.margin, right: PAGE.margin },
@@ -344,9 +460,12 @@ export async function renderReportTemplate(report: Report): Promise<Blob> {
   };
   Object.assign(pdfOptions, { subset: 'PDF/UA' }); // The published type declaration omits PDF/UA.
   const document = new PDFDocument(pdfOptions);
+  // PDFKit's CIDSet omits composite-glyph components, which fails PDF/UA validation for diacritics.
+  Object.assign(document, { subset: '1' });
 
-  document.registerFont('PlexRegular', regularFont);
-  document.registerFont('PlexSemibold', semiboldFont);
+  document.registerFont('PlexRegular', FONT_DATA.PlexRegular);
+  document.registerFont('PlexSemibold', FONT_DATA.PlexSemibold);
+  document.registerFont('NotoSymbols2', FONT_DATA.NotoSymbols2);
   const root = document.struct('Document');
   const section = document.struct('Sect');
   root.add(section);
@@ -368,6 +487,9 @@ export async function renderReportTemplate(report: Report): Promise<Blob> {
   addFields(document, section, report);
   document.moveDown(0.1);
 
+  if (document.y + SUMMARY_BLOCK_HEIGHT > document.page.maxY()) {
+    document.addPage();
+  }
   addSummary(document, section, report);
   addText(document, section, ui.pdf.comparison, {
     size: 11,
@@ -396,7 +518,7 @@ export async function renderReportTemplate(report: Report): Promise<Blob> {
     font: 'PlexSemibold',
     structure: 'H2',
   });
-  addStudentTable(document, section, report, regularFont, semiboldFont);
+  addStudentTable(document, section, report);
   addFooters(document, report);
 
   const chunks: BlobPart[] = [];

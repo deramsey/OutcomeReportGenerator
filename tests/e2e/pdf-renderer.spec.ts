@@ -1,11 +1,70 @@
 import { expect, test } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import type { Report } from '../../src/shared/types';
+import type { Report, ReportOptions } from '../../src/shared/types';
+import { calculateReport } from '../../src/core/calculator';
+import { parseFixture } from '../../src/core/fixture-helpers';
+import { mergeGradebooks } from '../../src/core/merger';
 
-test('renders a PDF in the browser without external requests', async ({ page }) => {
-  const sampleReport: Report = JSON.parse(
-    await readFile(new URL('../../fixtures/report-sample.json', import.meta.url), 'utf8'),
-  );
+function calculateFixtureReport(
+  directory: string,
+  files: string[],
+  assignmentName: string,
+  options: Omit<ReportOptions, 'assignmentKey' | 'headerFields'>,
+  confirmMatches = false,
+): Report {
+  const parsed = files.map(file => parseFixture(directory, file));
+  const unconfigured = mergeGradebooks(parsed, { confirmedMatches: [], pointsPossible: {} });
+  const merged = mergeGradebooks(parsed, {
+    confirmedMatches: confirmMatches ? unconfigured.proposals.map(({ id }) => id) : [],
+    pointsPossible: {},
+  });
+  const assignment = merged.assignments.find(({ name }) => name === assignmentName);
+  if (!assignment) throw new Error(`Missing synthetic assignment ${assignmentName}`);
+  const result = calculateReport(merged, { ...options, assignmentKey: assignment.key, headerFields: {} }, '2026-12-07');
+  if ('code' in result) throw new Error(`Calculator fixture failed: ${result.code}`);
+  return result;
+}
+
+test('renders calculator reports in the browser without external requests', async ({ page }) => {
+  const reports = [
+    calculateFixtureReport(
+      'single-section',
+      ['gradebook.csv'],
+      'Essay 1',
+      { targetMode: 'points', targetValue: '21', targetRate: '70', blankPolicy: 'exclude', anonymize: true },
+    ),
+    calculateFixtureReport(
+      'three-sections-matching-ids',
+      ['section-A.csv', 'section-B.csv', 'section-C.csv'],
+      'Project 1',
+      { targetMode: 'points', targetValue: '35', targetRate: '70', blankPolicy: 'exclude', anonymize: true },
+    ),
+    calculateFixtureReport(
+      'small-section',
+      ['gradebook.csv'],
+      'Project 1',
+      { targetMode: 'points', targetValue: '35', targetRate: '70', blankPolicy: 'exclude', anonymize: false },
+    ),
+    calculateFixtureReport(
+      'single-section',
+      ['gradebook.csv'],
+      '"Design" Review 🖳',
+      { targetMode: 'percent', targetValue: '60', targetRate: '50', blankPolicy: 'exclude', anonymize: true },
+    ),
+    calculateFixtureReport(
+      'two-shells-mismatched-ids',
+      ['shell-1.csv', 'shell-2.csv'],
+      'Midterm Project',
+      { targetMode: 'percent', targetValue: '70', targetRate: '70', blankPolicy: 'exclude', anonymize: true },
+      true,
+    ),
+  ];
+  const largeReport = {
+    ...reports[0],
+    rows: Array.from({ length: 300 }, (_, index) => ({
+      ...reports[0].rows[index % reports[0].rows.length],
+      label: `Student ${index + 1}`,
+    })),
+  };
   const externalRequests: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).origin !== 'http://127.0.0.1:4173') {
@@ -14,14 +73,33 @@ test('renders a PDF in the browser without external requests', async ({ page }) 
   });
 
   await page.goto('/');
-  const result = await page.evaluate(async (report) => {
+  const results = await page.evaluate(async (calculatorReports) => {
     const { renderPdf } = await import('/src/pdf/renderer.ts');
+    const outputs = [];
+    for (const report of calculatorReports) {
+      const blob = await renderPdf(report);
+      const prefix = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 5).arrayBuffer()));
+      outputs.push({ type: blob.type, size: blob.size, prefix });
+    }
+    return outputs;
+  }, reports);
+  const largeResult = await page.evaluate(async (report) => {
+    const { renderPdf } = await import('/src/pdf/renderer.ts');
+    const start = performance.now();
     const blob = await renderPdf(report);
+    const durationMs = performance.now() - start;
     const prefix = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 5).arrayBuffer()));
-    return { type: blob.type, size: blob.size, prefix };
-  }, sampleReport);
+    return { type: blob.type, size: blob.size, prefix, durationMs };
+  }, largeReport);
 
-  expect(result).toMatchObject({ type: 'application/pdf', prefix: '%PDF-' });
-  expect(result.size).toBeGreaterThan(1000);
+  expect(results).toHaveLength(reports.length);
+  for (const result of results) {
+    expect(result).toMatchObject({ type: 'application/pdf', prefix: '%PDF-' });
+    expect(result.size).toBeGreaterThan(1000);
+  }
+  expect(largeResult).toMatchObject({ type: 'application/pdf', prefix: '%PDF-' });
+  expect(largeResult.size).toBeGreaterThan(1000);
+  expect(largeResult.durationMs).toBeLessThan(5000);
+  console.log(`300-row PDF generated in ${Math.round(largeResult.durationMs)} ms`);
   expect(externalRequests).toEqual([]);
 });
