@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quick start - Assignment Target Success Report</title>
+  <link rel="stylesheet" href="/guide.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header>
+    <p><a href="/">Back to the report tool</a></p>
+  </header>
+  <main id="main" tabindex="-1">
+    <h1>Quick start</h1>
+    <p>Turn a Canvas gradebook into a one-page outcome report in about two minutes.</p>
+    <p class="note"><strong>Your students' data never leaves your computer.</strong> The files you add are read inside your browser. Nothing is uploaded, saved, or sent anywhere. Everything is cleared when you choose Start over, close the tab, or leave it idle for 30 minutes.</p>
+
+    <h2>Five steps</h2>
+    <ol>
+      <li><strong>Export from Canvas.</strong> Open your course, then Grades, then Export, then Export Entire Gradebook. Do not open or edit the file.</li>
+      <li><strong>Upload.</strong> Drag the .csv file onto the page, or choose Files. If your course has several sections, add one file for each section (up to 10). They are combined into one class.</li>
+      <li><strong>Choose an assignment.</strong> Search the list and pick the one assignment the report is about.</li>
+      <li><strong>Set your targets.</strong>
+        <ul>
+          <li><em>Target score</em>: the score a student needs to meet the target. Enter points or percent; the other is shown beside it.</li>
+          <li><em>Target success rate</em>: the percent of students who need to meet the target score. It starts at 70.</li>
+          <li><em>Anonymize</em>: on by default. Student names become "Student 1", "Student 2", and so on.</li>
+          <li><em>Blank scores</em>: left out of the count by default, or counted as 0.</li>
+          <li><em>Report heading</em> (optional): course, term, outcome, instructor, notes.</li>
+        </ul>
+      </li>
+      <li><strong>Preview and download.</strong> The preview shows the same numbers as the PDF. Choose Download PDF.</li>
+    </ol>
+
+    <h2>What the report says</h2>
+    <ul>
+      <li><strong>Success rate</strong>: the percent of counted students whose score is at or above the target score. A score exactly equal to the target counts as meeting it.</li>
+      <li><strong>Target met or not met</strong>: compares the success rate to your target success rate, using the exact rate rather than the rounded one.</li>
+      <li><strong>Who is counted</strong>: students with a numeric score. Excused scores are never counted. Blank scores follow your choice. Text such as "complete" is not counted and is listed in the counting note.</li>
+      <li><strong>Anonymous reports</strong>: students are listed from highest score to lowest. The Section column appears only when every section has at least 5 counted students, so small sections cannot identify anyone.</li>
+      <li>The file name contains the assignment title and the date, never a student name.</li>
+    </ul>
+
+    <h2>Messages you may see</h2>
+    <table>
+      <caption class="sr">What to do about each message</caption>
+      <thead><tr><th scope="col">Message</th><th scope="col">What to do</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">A file is rejected</th><td>Export again from Canvas and choose the new file. Do not re-save it in a spreadsheet program.</td></tr>
+        <tr><th scope="row">"Test Student" left out</th><td>Nothing. Canvas adds this account automatically.</td></tr>
+        <tr><th scope="row">Same assignment in different sections</th><td>Confirm they are the same assignment, or keep them separate.</td></tr>
+        <tr><th scope="row">Different points possible</th><td>Choose which value to use. You cannot continue until you do.</td></tr>
+        <tr><th scope="row">Text instead of numbers</th><td>The assignment is probably pass/fail. Use a points-based assignment.</td></tr>
+        <tr><th scope="row">No students can be counted</th><td>Choose a different assignment, or count blanks as 0.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Tips</h2>
+    <ul>
+      <li>Start over clears everything immediately. Use it when you are finished, especially on a shared computer.</li>
+      <li>The page works with a keyboard alone, and the PDF is tagged so screen readers can read it.</li>
+      <li>If something looks wrong, check the counting note on the report. It states how many scores were left out and why.</li>
+    </ul>
+  </main>
+</body>
+</html>

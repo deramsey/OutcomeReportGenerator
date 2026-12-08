@@ -51,6 +51,8 @@ export const ui = {
   appName: 'Assignment Target Success Report',
   tagline: 'Turn a Canvas gradebook into a one-page outcome report. Your files stay in this browser and are never uploaded.',
   privacyNote: 'Student data stays on your computer. Nothing is sent anywhere or saved, and it is cleared when you start over or close this tab.',
+  help: 'Quick start guide',
+  helpOpensNewTab: '(opens in a new tab)',
   startOver: 'Start over',
   startOverConfirm: 'Clear everything and start over?',
   steps: { upload: 'Upload', assignment: 'Choose assignment', targets: 'Set targets', preview: 'Preview and download' },
