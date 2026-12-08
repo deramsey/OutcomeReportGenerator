@@ -44,7 +44,7 @@ export interface ReportController {
   removeFile(fileName: string): void;
   confirmChoices(choices: MergeChoices): void;
   listAssignments(): AssignmentOption[];
-  targetEquivalent(assignmentKey: string, mode: TargetMode, value: string): string | null;
+  targetEquivalent(assignmentKey: string, mode: TargetMode, value: string, precision?: 'display' | 'full'): string | null;
   checkTarget(options: ReportOptions): AppWarning[];
   preview(options: ReportOptions): Report | CalcError;
   downloadPdf(options: ReportOptions): Promise<void>;
@@ -125,8 +125,16 @@ export function createReportController(services: ControllerServices, touch: () =
   let operationEpoch = 0;
   let addQueue: Promise<void> = Promise.resolve();
   let readCancellation = new AbortController();
+  // A repeating percent cannot encode its exact threshold as a decimal string.
+  let repeatingConversion: {
+    assignmentKey: string;
+    pointsPossible: string;
+    percent: string;
+    points: string;
+  } | undefined;
 
   const cancelPending = (): void => {
+    repeatingConversion = undefined;
     operationEpoch += 1;
     addQueue = Promise.resolve();
     readCancellation.abort();
@@ -150,6 +158,7 @@ export function createReportController(services: ControllerServices, touch: () =
 
   const refreshMerged = (parsed: ParsedGradebook[], choices: MergeChoices): void => {
     if (parsed.length === 0) {
+      repeatingConversion = undefined;
       publish({ ...state, files: [], merged: null });
       return;
     }
@@ -158,13 +167,27 @@ export function createReportController(services: ControllerServices, touch: () =
     publish({ ...state, files: merged.files, merged });
   };
 
+  const originalPoints = (key: string, percent: string): string | undefined => {
+    const conversion = repeatingConversion;
+    if (conversion?.assignmentKey === key &&
+        conversion.percent === percent.trim() &&
+        conversion.pointsPossible === getAssignment(state.merged, key)?.pointsPossible) {
+      return conversion.points;
+    }
+    return undefined;
+  };
+
   const buildPreview = (options: ReportOptions): Report | CalcError => {
     touch();
     const current = services.session.get();
     if (!current || !state.merged) {
       return { code: 'unknown-assignment', params: { assignmentKey: options.assignmentKey } };
     }
-    return services.calculateReport(state.merged, options, new Date().toISOString().slice(0, 10));
+    const points = options.targetMode === 'percent' ? originalPoints(options.assignmentKey, options.targetValue) : undefined;
+    const calculationOptions: ReportOptions = points === undefined
+      ? options
+      : { ...options, targetMode: 'points', targetValue: points };
+    return services.calculateReport(state.merged, calculationOptions, new Date().toISOString().slice(0, 10));
   };
 
   services.session.onExpire(() => {
@@ -344,20 +367,41 @@ export function createReportController(services: ControllerServices, touch: () =
       }));
     },
 
-    targetEquivalent(assignmentKey, mode, value) {
+    targetEquivalent(assignmentKey, mode, value, precision = 'display') {
       touch();
       const possibleValue = getAssignment(state.merged, assignmentKey)?.pointsPossible;
       const target = parseDecimal(value);
-      const possible = possibleValue === null || possibleValue === undefined ? null : parseDecimal(possibleValue);
+      if (possibleValue == null) return null;
+      const possible = parseDecimal(possibleValue);
       if (!target || !possible || possible.lte(0)) {
         return null;
       }
 
-      if (mode === 'points') {
-        return target.times(100).div(possible).toString();
+      if (mode === 'percent') {
+        const points = originalPoints(assignmentKey, value);
+        if (points !== undefined) {
+          return precision === 'full' ? points : new Decimal(points).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed();
+        }
       }
       const ExactDecimal = Decimal.clone({ precision: Math.max(40, possible.sd() + target.sd()) });
-      return new ExactDecimal(possible).times(target).div(100).toString();
+      const exactTarget = new ExactDecimal(target);
+      const equivalent = mode === 'points'
+        ? exactTarget.times(100).div(possible)
+        : exactTarget.times(possible).div(100);
+      if (precision === 'display') return equivalent.toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed();
+
+      const converted = equivalent.toFixed();
+      if (mode === 'points') {
+        const ProductDecimal = Decimal.clone({ precision: equivalent.sd() + possible.sd() });
+        const exact = new ProductDecimal(equivalent).times(possible).eq(exactTarget.times(100));
+        repeatingConversion = exact ? undefined : {
+          assignmentKey,
+          pointsPossible: possibleValue,
+          percent: converted,
+          points: target.toFixed(),
+        };
+      }
+      return converted;
     },
 
     checkTarget(options) {

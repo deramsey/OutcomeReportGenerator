@@ -18,9 +18,11 @@ const defaultOptions: ReportOptions = {
   headerFields: {},
 };
 
-function fixture(directory: string, name: string): File {
+function fixture(directory: string, name: string, edit?: (csv: string) => string): File {
   const source = new FileURL(`../../fixtures/${directory}/${name}`, import.meta.url);
-  const bytes = Uint8Array.from(readFileSync(source));
+  const bytes = edit
+    ? new TextEncoder().encode(edit(readFileSync(source, 'utf8')))
+    : Uint8Array.from(readFileSync(source));
   const file = new File([bytes], name, { type: 'text/csv' });
   // jsdom's File lacks arrayBuffer; use the exact bytes the browser would expose.
   Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.slice().buffer });
@@ -95,6 +97,41 @@ describe('real report controller', () => {
     expect(controller.listAssignments()).toEqual([]);
     expect(controller.preview(defaultOptions)).toMatchObject({ code: 'unknown-assignment' });
     unsubscribe();
+  });
+
+  it('displays equivalents to one decimal at most in either target mode', async () => {
+    const controller = createController();
+    await controller.addFiles([fixture('single-section', 'gradebook.csv')]);
+    const { assignmentKey } = defaultOptions;
+    expect(controller.targetEquivalent(assignmentKey, 'points', '20')).toBe('66.7');
+    expect(controller.targetEquivalent(assignmentKey, 'points', '21')).toBe('70');
+    expect(controller.targetEquivalent(assignmentKey, 'percent', '5.5')).toBe('1.7');
+    expect(controller.targetEquivalent(assignmentKey, 'percent', '5.5', 'full')).toBe('1.65');
+    expect(controller.targetEquivalent(assignmentKey, 'percent', '70')).toBe('21');
+    expect(controller.targetEquivalent(assignmentKey, 'percent', '1e24')).toBe('300000000000000000000000');
+  });
+
+  it('keeps 20 of 30 points through a percent-mode round trip', async () => {
+    const controller = createController();
+    await controller.addFiles([fixture('single-section', 'gradebook.csv', csv => csv.replace(',20.5,', ',20,'))]);
+    const { assignmentKey } = defaultOptions;
+    const percent = controller.targetEquivalent(assignmentKey, 'points', '20', 'full');
+    if (percent === null) throw new Error('Could not convert fixture target');
+
+    expect(percent).toMatch(/^66\.6{2,}/u);
+    expect(controller.targetEquivalent(assignmentKey, 'percent', percent)).toBe('20');
+    const switched = controller.preview({ ...defaultOptions, targetMode: 'percent', targetValue: percent });
+    expect(switched).toMatchObject({
+      targetScorePoints: '20',
+      targetScorePercent: '66.7',
+      rows: expect.arrayContaining([expect.objectContaining({ score: '20', met: true })]),
+    });
+    expect(controller.targetEquivalent(assignmentKey, 'percent', percent, 'full')).toBe('20');
+    expect(controller.preview({ ...defaultOptions, targetMode: 'percent', targetValue: '66.7' }))
+      .toMatchObject({
+        targetScorePoints: '20.01',
+        rows: expect.arrayContaining([expect.objectContaining({ score: '20', met: false })]),
+      });
   });
 
   it('re-merges the two shells after a confirmed match, a points choice, and file removal', async () => {

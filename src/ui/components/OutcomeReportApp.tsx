@@ -308,6 +308,7 @@ export function OutcomeReportApp({ controller }: OutcomeReportAppProps) {
         options.assignmentKey,
         options.targetMode,
         options.targetValue,
+        'full',
       );
       setOptions((prev) => ({
         ...prev,
