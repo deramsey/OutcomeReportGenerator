@@ -28,6 +28,7 @@ const catalog: Record<string, (p: P) => string> = {
   // ---- calculation errors and target warnings ----
   'no-counted-students': () => 'No students have a score that can be counted for this assignment, so there is nothing to report. Choose a different assignment, or switch blanks to count as 0 if that is what you intend.',
   'bad-target': () => 'Enter the target as a number, for example 21 or 70. Then the preview will update.',
+  'no-points-possible': (p) => `"${s(p.assignment)}" has no points possible in Canvas (zero or blank), so scores cannot be shown as percents. Give the assignment a points value in Canvas and export again, or choose a different assignment.`,
   'unknown-assignment': () => 'That assignment could not be found. Go back and choose an assignment again.',
   'target-below-zero': () => 'The target score is below 0. That is allowed, but check that it is what you meant.',
   'target-above-possible': (p) => `The target score is above the points possible (${s(p.pointsPossible)}). That is allowed for extra credit, but check that it is what you meant.`,

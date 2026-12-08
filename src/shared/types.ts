@@ -140,4 +140,4 @@ export interface Report {
   fileName: string; // assignment title + date only, never a student name
 }
 
-export type CalcError = { code: 'no-counted-students' | 'bad-target' | 'unknown-assignment'; params: Record<string, string | number> };
+export type CalcError = { code: 'no-counted-students' | 'bad-target' | 'unknown-assignment' | 'no-points-possible'; params: Record<string, string | number> };
