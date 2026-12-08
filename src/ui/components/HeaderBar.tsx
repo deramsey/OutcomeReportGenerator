@@ -1,6 +1,5 @@
 import { ui } from '../../shared/messages';
 import { LockIcon } from '../icons';
-import { UI_MICRO } from '../text';
 
 export interface HeaderBarProps {
   onStartOver: () => void;
@@ -15,7 +14,7 @@ export function HeaderBar({ onStartOver, startOverDisabled = false }: HeaderBarP
           <h1 className="app-header__title">{ui.appName}</h1>
           <span className="privacy-pill" title={ui.privacyNote}>
             <LockIcon size={13} className="privacy-pill__icon" />
-            <span>{UI_MICRO.privacyPill}</span>
+            <span>{ui.aria.privacyBadge}</span>
           </span>
         </div>
 

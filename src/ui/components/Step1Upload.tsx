@@ -3,7 +3,6 @@ import type { ControllerSnapshot } from '../../app/controller';
 import { ui } from '../../shared/messages';
 import type { MergeChoices, MergedClass } from '../../shared/types';
 import { FileCsvIcon, TrashIcon, UploadIcon } from '../icons';
-import { UI_MICRO } from '../text';
 import { WarningList } from './WarningList';
 
 const MAX_FILES = 10;
@@ -98,6 +97,12 @@ export function Step1Upload({
   if (isDragOver) dropzoneClasses.push('dropzone--dragover');
   if (isReading || maxReached) dropzoneClasses.push('dropzone--disabled');
 
+  const combinedSections = Array.from(new Set(files.flatMap((f) => f.sections)));
+  const combinedSectionLabel =
+    combinedSections.length > 0 ? combinedSections.join(', ') : ui.aria.noSection;
+  const combinedStudentCount =
+    merged?.students.length ?? files.reduce((sum, f) => sum + f.studentCount, 0);
+
   return (
     <section className="step-container" aria-labelledby="step-1-heading">
       <div className="card">
@@ -131,7 +136,7 @@ export function Step1Upload({
               : isDragOver
                 ? ui.upload.dropActive
                 : maxReached
-                  ? UI_MICRO.maxFilesReached
+                  ? ui.aria.maxFilesReached
                   : ui.upload.dropPrompt}
           </p>
 
@@ -156,26 +161,25 @@ export function Step1Upload({
             aria-busy={isReading || undefined}
           >
             <UploadIcon size={16} />
-            <span>{files.length > 0 ? UI_MICRO.addMoreFiles : ui.upload.chooseButton}</span>
+            <span>{files.length > 0 ? ui.aria.addMoreFiles : ui.upload.chooseButton}</span>
           </button>
         </div>
 
         {files.length > 0 && (
           <div>
             <div className="file-summary-bar">
-              <h3 className="file-summary-bar__heading">{ui.upload.listHeading}</h3>
+              <h3 className="file-summary-bar__heading">
+                {ui.upload.listHeading} ({files.length})
+              </h3>
               <p className="file-summary-bar__meta" role="status" aria-live="polite">
-                {ui.upload.fileSummary(
-                  `${files.length} ${files.length === 1 ? 'file' : 'files'}`,
-                  merged?.students.length ?? files.reduce((sum, f) => sum + f.studentCount, 0),
-                )}
+                {ui.upload.fileSummary(combinedSectionLabel, combinedStudentCount)}
               </p>
             </div>
 
             <ul className="file-list">
               {files.map((file) => {
                 const sectionText =
-                  file.sections.length > 0 ? file.sections.join(', ') : UI_MICRO.noSection;
+                  file.sections.length > 0 ? file.sections.join(', ') : ui.aria.noSection;
                 return (
                   <li key={file.fileName} className="file-item">
                     <div className="file-item__info">
@@ -187,7 +191,7 @@ export function Step1Upload({
                             {ui.upload.fileSummary(sectionText, file.studentCount)}
                           </span>
                           {file.excludedTestStudent && (
-                            <span className="chip">{UI_MICRO.testStudentExcluded}</span>
+                            <span className="chip">{ui.aria.testStudentExcluded}</span>
                           )}
                         </div>
                       </div>
@@ -201,7 +205,7 @@ export function Step1Upload({
                       disabled={isReading}
                     >
                       <TrashIcon size={15} />
-                      <span>{UI_MICRO.removeShort}</span>
+                      <span>{ui.aria.remove}</span>
                     </button>
                   </li>
                 );
@@ -225,7 +229,7 @@ export function Step1Upload({
                       <p className="resolution-card__name">{proposal.name}</p>
                       {proposal.pointsPossible !== null && (
                         <span className="chip tabular-nums">
-                          {proposal.pointsPossible} {UI_MICRO.pointsUnitShort}
+                          {proposal.pointsPossible} {ui.aria.pointsShort}
                         </span>
                       )}
                     </div>
@@ -303,7 +307,7 @@ export function Step1Upload({
                                 className="radio-card__input"
                               />
                               <span className="radio-card__title tabular-nums">
-                                {opt.pointsPossible} {UI_MICRO.pointsUnitShort} ({opt.file})
+                                {opt.pointsPossible} {ui.aria.pointsShort} ({opt.file})
                               </span>
                             </label>
                           );

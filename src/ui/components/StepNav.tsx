@@ -1,6 +1,5 @@
 import { ui } from '../../shared/messages';
 import { AlertTriangleIcon, CheckIcon } from '../icons';
-import { UI_MICRO } from '../text';
 import type { StepId } from '../types';
 
 export interface StepNavProps {
@@ -12,9 +11,9 @@ export interface StepNavProps {
 
 const STEP_LIST: { id: StepId; title: string; shortTitle: string }[] = [
   { id: 1, title: ui.steps.upload, shortTitle: ui.steps.upload },
-  { id: 2, title: ui.steps.assignment, shortTitle: 'Assignment' },
-  { id: 3, title: ui.steps.targets, shortTitle: 'Targets' },
-  { id: 4, title: ui.steps.preview, shortTitle: 'Preview' },
+  { id: 2, title: ui.steps.assignment, shortTitle: ui.aria.stepShortAssignment },
+  { id: 3, title: ui.steps.targets, shortTitle: ui.aria.stepShortTargets },
+  { id: 4, title: ui.steps.preview, shortTitle: ui.aria.stepShortPreview },
 ];
 
 export function StepNav({
@@ -24,7 +23,7 @@ export function StepNav({
   onSelectStep,
 }: StepNavProps) {
   return (
-    <nav className="stepper" aria-label={UI_MICRO.stepperNavLabel}>
+    <nav className="stepper" aria-label={ui.aria.stepsNav}>
       <ol className="stepper__list">
         {STEP_LIST.map((step, index) => {
           const isCurrent = currentStep === step.id;
@@ -38,12 +37,12 @@ export function StepNav({
           else if (isCompleted) buttonClasses.push('stepper__button--completed');
 
           const statusText = needsAttention
-            ? UI_MICRO.stepStatus.attention
+            ? ui.aria.stepAttention
             : isCurrent
-              ? UI_MICRO.stepStatus.current
+              ? ui.aria.stepCurrent
               : isCompleted
-                ? UI_MICRO.stepStatus.completed
-                : UI_MICRO.stepStatus.locked;
+                ? ui.aria.stepCompleted
+                : ui.aria.stepLocked;
 
           return (
             <li key={step.id} className="stepper__item">

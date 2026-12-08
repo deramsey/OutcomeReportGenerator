@@ -35,9 +35,11 @@ test.describe('Outcome Report Generator UI & WCAG 2.1 AA', () => {
     await page.locator('input[type="file"]').setInputFiles(BAD_FILE);
     await expect(page.getByRole('alert')).toContainText('not a .csv file');
 
-    // Upload valid synthetic CSV fixture
+    // Upload valid synthetic CSV fixture and verify live-region announcement
+    const liveRegion = page.locator('div.sr-only[role="status"][aria-live="polite"]');
     await page.locator('input[type="file"]').setInputFiles(SAMPLE_CSV);
     await expect(page.getByText('gradebook.csv', { exact: true })).toBeVisible();
+    await expect(liveRegion).toContainText('Added gradebook.csv');
     await expectNoWcagAAViolations(page);
 
     // Advance to Step 2: Assignment picker
@@ -81,20 +83,30 @@ test.describe('Outcome Report Generator UI & WCAG 2.1 AA', () => {
     await page.getByRole('button', { name: /Step 3 of 4/i }).click();
     await expect(page.getByRole('textbox', { name: 'Target score' })).toHaveValue('999');
 
-    // Trigger PDF download
+    // Trigger PDF download and verify live-region announcement
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download PDF' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+    await expect(liveRegion).toContainText('Your PDF is ready and was downloaded.');
 
-    // Start over clears data and returns to Step 1
+    // Start over clears data, returns to Step 1, moves focus to Step 1 heading, and announces
     await page.getByRole('button', { name: 'Start over' }).click();
-    await expect(page.getByRole('heading', { level: 2 })).toContainText('Upload');
+    await expect(page.locator('#step-1-heading')).toBeFocused();
+    await expect(liveRegion).toContainText('All files and entries cleared.');
     await expect(page.getByText('gradebook.csv', { exact: true })).toHaveCount(0);
   });
 
-  test('supports full keyboard-only operation', async ({ page }) => {
+  test('supports full keyboard-only operation, tab order, and focus management', async ({
+    page,
+  }) => {
     await page.goto('/');
+
+    // Skip link is first tab stop and moves focus to main content
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Start over' })).toBeFocused();
 
     // Upload CSV via file input then operate Steps 1 -> 4 purely with keyboard
     await page.locator('input[type="file"]').setInputFiles(SAMPLE_CSV);
@@ -104,13 +116,13 @@ test.describe('Outcome Report Generator UI & WCAG 2.1 AA', () => {
     await nextBtn.focus();
     await page.keyboard.press('Enter');
 
-    await expect(page.getByRole('heading', { level: 2 })).toContainText('Choose an assignment');
+    await expect(page.locator('#step-2-heading')).toBeFocused();
 
     const firstAssignment = page.locator('.assignment-option').first();
     await firstAssignment.focus();
     await page.keyboard.press('Space');
 
-    await expect(page.getByRole('heading', { name: /3\. Set your targets/i })).toBeVisible();
+    await expect(page.locator('#step-3-heading')).toBeFocused();
 
     // Toggle anonymize switch with Space
     const anonymizeSwitch = page.getByRole('switch');
@@ -124,11 +136,11 @@ test.describe('Outcome Report Generator UI & WCAG 2.1 AA', () => {
     await page.keyboard.press('Space');
     await expect(blanksZero).toBeChecked();
 
-    // Activate Start over with Enter
+    // Activate Start over with Enter -> focus lands cleanly on Step 1 heading
     const startOver = page.getByRole('button', { name: 'Start over' });
     await startOver.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 2 })).toContainText('Upload');
+    await expect(page.locator('#step-1-heading')).toBeFocused();
   });
 
   test('renders cleanly at 360px width with no horizontal overflow and zero axe violations', async ({

@@ -2,7 +2,6 @@ import { type RefObject, useState } from 'react';
 import { message, ui } from '../../shared/messages';
 import type { CalcError, HeaderFields, Report } from '../../shared/types';
 import { AlertCircleIcon, CheckIcon, DownloadIcon, XIcon } from '../icons';
-import { UI_MICRO } from '../text';
 import { isCalcError } from '../types';
 import { SuccessRateBar } from './SuccessRateBar';
 
@@ -92,7 +91,7 @@ export function Step4Preview({
           <div
             className="report-card"
             role="region"
-            aria-label={UI_MICRO.reportRegionLabel}
+            aria-label={ui.aria.reportPreviewRegion}
           >
             <div className="report-card__top">
               <div className="report-card__title-group">
@@ -158,7 +157,7 @@ export function Step4Preview({
                   <XIcon size={15} strokeWidth={2.5} />
                 )}
                 <span>
-                  {report.targetMet ? UI_MICRO.targetMetLabel : UI_MICRO.targetNotMetLabel}
+                  {report.targetMet ? ui.aria.targetMet : ui.aria.targetNotMet}
                 </span>
               </span>
             </div>
@@ -169,7 +168,7 @@ export function Step4Preview({
 
             <div className="table-wrap">
               <table className="report-table">
-                <caption className="sr-only">{UI_MICRO.tableCaption}</caption>
+                <caption className="sr-only">{ui.aria.studentTableCaption}</caption>
                 <thead>
                   <tr>
                     <th scope="col">{ui.preview.columns.student}</th>
@@ -220,7 +219,7 @@ export function Step4Preview({
               <p className="tabular-nums">
                 {totalRows > PREVIEW_ROW_LIMIT && !showAllRows
                   ? ui.preview.tableNote(visibleRows.length, totalRows)
-                  : UI_MICRO.showingAllRows(totalRows)}
+                  : ui.aria.showingAllRows(totalRows)}
               </p>
 
               {totalRows > PREVIEW_ROW_LIMIT && (
@@ -230,8 +229,8 @@ export function Step4Preview({
                   onClick={() => setShowAllRows((prev) => !prev)}
                 >
                   {showAllRows
-                    ? UI_MICRO.showFewerRows(PREVIEW_ROW_LIMIT)
-                    : UI_MICRO.showAllRows(totalRows)}
+                    ? ui.aria.showFewerRows(PREVIEW_ROW_LIMIT)
+                    : ui.aria.showAllRows(totalRows)}
                 </button>
               )}
             </div>

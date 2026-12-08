@@ -9,7 +9,6 @@ import type {
   TargetMode,
 } from '../../shared/types';
 import { AlertTriangleIcon, ChevronDownIcon } from '../icons';
-import { UI_MICRO } from '../text';
 import { isValidDecimalString } from '../utils/decimalCompare';
 
 export interface Step3OptionsProps {
@@ -100,7 +99,7 @@ export function Step3Options({
               className="btn btn--ghost btn--sm"
               onClick={onBackToAssignment}
             >
-              {UI_MICRO.changeShort}
+              {ui.aria.change}
             </button>
           </div>
 
@@ -134,12 +133,12 @@ export function Step3Options({
                   {options.targetMode === 'points'
                     ? assignment.pointsPossible
                       ? `/ ${assignment.pointsPossible}`
-                      : UI_MICRO.pointsUnitShort
-                    : UI_MICRO.percentUnitShort}
+                      : ui.aria.pointsShort
+                    : ui.aria.percentShort}
                 </span>
               </div>
 
-              <div className="segmented" role="group" aria-label={UI_MICRO.targetScoreUnitGroup}>
+              <div className="segmented" role="group" aria-label={ui.aria.targetScoreUnitGroup}>
                 <button
                   type="button"
                   className={
@@ -211,7 +210,7 @@ export function Step3Options({
                 }
               />
               <span className="input-suffix" aria-hidden="true">
-                {UI_MICRO.percentUnitShort}
+                {ui.aria.percentShort}
               </span>
             </div>
             <p id={targetRateHelpId} className="field__help">
@@ -244,7 +243,7 @@ export function Step3Options({
               onClick={() => updateField('anonymize', !options.anonymize)}
             >
               <span className="switch-btn__text" aria-hidden="true">
-                {options.anonymize ? UI_MICRO.switchOn : UI_MICRO.switchOff}
+                {options.anonymize ? ui.aria.switchOn : ui.aria.switchOff}
               </span>
               <span className="switch-btn__thumb" aria-hidden="true" />
             </button>

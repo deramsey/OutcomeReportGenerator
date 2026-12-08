@@ -1218,7 +1218,7 @@
 .report-card__filename {
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
-  max-width: 28ch;
+  max-width: min(28ch, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
