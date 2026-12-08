@@ -30,6 +30,7 @@ Included in the application
 - On-screen preview that uses the same calculation as the PDF
 - Accessible, tagged PDF download
 - Runs entirely in the browser (React); hosted as a static site on Vercel
+- A quick-start guide page, linked from the page header
 
 Not part of this application
 - Live Canvas API access, logins, or accounts
@@ -121,7 +122,7 @@ Stack
 | Hosting | Vercel, static site only (no serverless functions) | HTTPS by default and deploys from git; with no server, student data cannot reach one |
 | CSV parsing | Papa Parse in a Web Worker | Handles the commas, quotes, and emoji in Canvas headers; the worker keeps the page responsive on large files |
 | Arithmetic | decimal.js | Exact comparison at the target boundary; JavaScript floating point is not safe for this |
-| PDF | Client-side PDF library chosen by a spike in step 8 | Candidates: pdfmake, @react-pdf/renderer, or a print-styled page. Must produce tagged PDF/UA output that passes veraPDF |
+| PDF | PDFKit with manual PDF/UA tagging | Chosen by the step 8 spike: pdfmake, Chromium print, and react-pdf all failed veraPDF PDF/UA checks. Fonts (IBM Plex Sans, Noto Sans Symbols 2 fallback) are bundled in the app |
 | Front end | React with Vite | Component-based interface with static output that suits Vercel; audited with axe |
 | Tests | Vitest, Playwright with axe-core, veraPDF | Automated parsing, math, browser-flow, accessibility, and PDF checks |
 
@@ -135,6 +136,7 @@ Calculation rules
 - A percent target becomes points as target percent times points possible, divided by 100, kept as an exact decimal.
 - The target is met when the unrounded success rate is greater than or equal to the target success rate. Displayed rates round to one decimal place.
 - If N counted is 0, the report is not generated and the user is told why.
+- If the assignment's points possible is blank or zero, percents cannot be calculated, so the report is not generated and the user is told why.
 
 Module interfaces
 
@@ -255,7 +257,7 @@ Risks
 | Risk | Effect | Response |
 |---|---|---|
 | Canvas export format varies by gradebook version or settings | Parser misreads columns | Classify columns by header patterns; test on real exports from several courses; show unrecognized columns instead of guessing |
-| Browser-side PDF libraries may not produce fully tagged PDF/UA output | The accessibility requirement fails | Step 8 starts with a spike of the candidate libraries, checked in veraPDF. A print-styled page saved as PDF is the fallback; manual tagging with pdf-lib is the last resort |
+| Browser-side PDF libraries do not produce tagged PDF/UA output out of the box (confirmed in the spike) | Resolved: PDFKit with explicit structure tagging passes veraPDF PDF/UA-1 on all 19 fixture reports | Keep veraPDF in the audit script (scripts/audit-pdfs.mjs) so any renderer change is re-checked. Characters missing from the bundled fonts are dropped from the drawn text rather than printed as empty boxes |
 | Small sections in anonymized reports can identify students | Privacy breach | Hide the Section column under 5 counted students; PM reviews the rule with the college's records office |
 | Pass/fail or complete/incomplete assignments export as text | Assignment cannot be scored | Count text values as non-numeric, report the count, and tell the user the assignment needs a points-based version |
 | Expected outcome format differs from the default layout | Rework late in the build | No sample exists, so Developer 2 designs the layout with a design skill before step 8 and keeps it in one template; the PM reviews it, and any real sample that turns up is compared in step 14 |
